@@ -6,108 +6,54 @@ import { getProfile } from "../db";
 const username = Astro.locals.username;
 const profile = username ? await getProfile(Astro.request, username) : null;
 const updated = Astro.url.searchParams.get("updated") === "1";
-const error = Astro.url.searchParams.get("error");
 ---
 
-<Layout title="My Profile">
+<Layout title="我的资料">
   <Header />
   <main>
     {
       username && profile ? (
         <div>
-          <h1 class="text-2xl font-bold mb-4">My Profile</h1>
+          <h1 class="text-2xl font-bold mb-4">我的资料</h1>
 
-          {updated && (
-            <p class="mb-4 text-green-600">Profile saved.</p>
-          )}
-          {error && (
-            <p class="mb-4 text-red-600">{error}</p>
-          )}
+          {updated && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">资料已保存。</p>}
 
           <form method="POST" action="/api/profile" class="space-y-4">
             <div>
-              <label class="block font-medium" for="nickname">Nickname</label>
-              <input
-                id="nickname"
-                name="nickname"
-                type="text"
-                value={profile.nickname ?? ""}
-                class="w-full border rounded px-3 py-2"
-              />
+              <label class="block font-medium" for="nickname">昵称</label>
+              <input id="nickname" name="nickname" type="text" value={profile.nickname ?? ""} class="w-full border rounded px-3 py-2" />
             </div>
-
             <div>
-              <label class="block font-medium" for="gender">Gender</label>
-              <select
-                id="gender"
-                name="gender"
-                class="w-full border rounded px-3 py-2"
-              >
-                <option value="">Prefer not to say</option>
-                <option value="female" selected={profile.gender === "female"}>Female</option>
-                <option value="male" selected={profile.gender === "male"}>Male</option>
-                <option value="other" selected={profile.gender === "other"}>Other</option>
+              <label class="block font-medium" for="gender">性别</label>
+              <select id="gender" name="gender" class="w-full border rounded px-3 py-2">
+                <option value="">保密</option>
+                <option value="female" selected={profile.gender === "female"}>女</option>
+                <option value="male" selected={profile.gender === "male"}>男</option>
+                <option value="other" selected={profile.gender === "other"}>其他</option>
               </select>
             </div>
-
             <div>
-              <label class="block font-medium" for="birthdate">Birthdate</label>
-              <input
-                id="birthdate"
-                name="birthdate"
-                type="date"
-                value={profile.birthdate ?? ""}
-                class="w-full border rounded px-3 py-2"
-              />
+              <label class="block font-medium" for="birthdate">出生日期</label>
+              <input id="birthdate" name="birthdate" type="date" value={profile.birthdate ?? ""} class="w-full border rounded px-3 py-2" />
             </div>
-
             <div>
-              <label class="block font-medium" for="location">Location</label>
-              <input
-                id="location"
-                name="location"
-                type="text"
-                value={profile.location ?? ""}
-                class="w-full border rounded px-3 py-2"
-              />
+              <label class="block font-medium" for="location">所在地</label>
+              <input id="location" name="location" type="text" value={profile.location ?? ""} class="w-full border rounded px-3 py-2" />
             </div>
-
             <div>
-              <label class="block font-medium" for="bio">Bio</label>
-              <textarea
-                id="bio"
-                name="bio"
-                rows="4"
-                class="w-full border rounded px-3 py-2"
-              >{profile.bio ?? ""}</textarea>
+              <label class="block font-medium" for="bio">个人简介</label>
+              <textarea id="bio" name="bio" rows="4" class="w-full border rounded px-3 py-2">{profile.bio ?? ""}</textarea>
             </div>
-
             <div>
-              <label class="block font-medium" for="interests">
-                Interests <span class="text-gray-500 text-sm">(comma separated)</span>
-              </label>
-              <input
-                id="interests"
-                name="interests"
-                type="text"
-                value={profile.interests ?? ""}
-                placeholder="hiking, cooking, music"
-                class="w-full border rounded px-3 py-2"
-              />
+              <label class="block font-medium" for="interests">兴趣爱好 <span class="text-gray-500 text-sm">(用逗号分隔)</span></label>
+              <input id="interests" name="interests" type="text" value={profile.interests ?? ""} placeholder="例如：徒步, 烹饪, 音乐" class="w-full border rounded px-3 py-2" />
             </div>
-
-            <button
-              type="submit"
-              class="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700"
-            >
-              Save
-            </button>
+            <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700">保存</button>
           </form>
         </div>
       ) : (
-        <div>
-          <p>Please <a href="/login" class="underline font-bold decoration-indigo-500">log in</a> to edit your profile.</p>
-          <p>If you haven't registered yet, you can do that <a href="/register" class="underline font-bold decoration-indigo-500">here</a>.</p>
+        <div class="text-center mt-10">
+          <p>请 <a href="/login" class="underline font-bold text-indigo-600">登录</a> 后编辑您的资料。</p>
         </div>
       )
     }
@@ -115,9 +61,5 @@ const error = Astro.url.searchParams.get("error");
 </Layout>
 
 <style>
-  main {
-    margin: auto;
-    padding: 1.5rem;
-    max-width: 60ch;
-  }
+  main { margin: auto; padding: 1.5rem; max-width: 60ch; }
 </style>

@@ -15,47 +15,38 @@ const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE_TITLECASE;
             >
             <p class="text-gray-300 text-sm">{site_tagline}</p>
         </div>
-        <ul class="flex space-x-4 mt-4 sm:mt-0">
-            <li>
-                <a href="/friends" class="text-gray-300 hover:text-white"
-                    >Friends</a
-                >
-            </li>
-            <li>
-                <a href="/discover" class="text-gray-300 hover:text-white">Discover</a>
-            </li>
+        <ul class="flex space-x-6 mt-4 sm:mt-0 items-center">
             {
                 data.username ? (
-                    <li>
-                        <a
-                            href="/profile"
-                            class="text-gray-300 hover:text-white"
-                        >
-                            Profile
-                        </a>
-                    </li>
-                ) : null
-            }
-            {
-                data.username === site_owner ? (
-                    <li>
-                        <a href="/admin" class="text-gray-300 hover:text-white">
-                            Admin
-                        </a>
-                    </li>
-                ) : null
-            }
-            {
-                data.username ? (
-                    <li>
-                        <a
-                            href="/logout"
-                            class="text-gray-300 hover:text-white"
-                        >
-                            Logout
-                        </a>
-                    </li>
-                ) : null
+                    <>
+                        <li>
+                            <a href="/discover" class="text-gray-300 hover:text-white">发现</a>
+                        </li>
+                        <li>
+                            <a href="/friends" class="text-gray-300 hover:text-white">好友区域</a>
+                        </li>
+                        <li>
+                            <a href="/profile" class="text-gray-300 hover:text-white">我的资料</a>
+                        </li>
+                        {data.username === site_owner ? (
+                            <li>
+                                <a href="/admin" class="text-gray-300 hover:text-white">管理员</a>
+                            </li>
+                        ) : null}
+                        <li>
+                            <a href="/logout" class="bg-indigo-600 px-3 py-1 rounded hover:bg-indigo-700 text-white">退出登录</a>
+                        </li>
+                    </>
+                ) : (
+                    <>
+                        <li>
+                            <a href="/login" class="text-gray-300 hover:text-white">登录</a>
+                        </li>
+                        <li>
+                            <a href="/register" class="bg-indigo-600 px-3 py-1 rounded hover:bg-indigo-700 text-white">注册</a>
+                        </li>
+                    </>
+                )
             }
         </ul>
     </nav>

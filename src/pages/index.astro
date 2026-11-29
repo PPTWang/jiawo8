@@ -11,210 +11,87 @@ const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE;
   <Header />
 
   <main>
-    <!-- Hero 区 -->
     <section class="hero">
       <h1>{site_name}</h1>
       <p class="tagline">{site_tagline}</p>
 
       {username ? (
         <div class="cta-group">
-          <p class="welcome">Welcome back, <strong>{username}</strong>.</p>
+          <p class="welcome">欢迎回来，<strong>{username}</strong>。</p>
           <div class="cta-row">
-            <a href="/profile" class="btn btn-primary">My Profile</a>
-            <a href="/friends" class="btn btn-secondary">Friends Area</a>
+            <a href="/discover" class="btn btn-primary">去发现</a>
+            <a href="/profile" class="btn btn-secondary">完善资料</a>
           </div>
-          <p class="coming-soon">
-            Discover &amp; Matches are coming soon.
-          </p>
         </div>
       ) : (
         <div class="cta-group">
           <p class="intro">
-            Meet interesting people. No passwords, no spam — just genuine connections.
+            遇见有趣的人。没有密码，没有垃圾信息——只有真诚的连接。
           </p>
           <div class="cta-row">
-            <a href="/register" class="btn btn-primary">Get Started</a>
-            <a href="/login" class="btn btn-secondary">Log In</a>
+            <a href="/register" class="btn btn-primary">立即开始</a>
+            <a href="/login" class="btn btn-secondary">登录</a>
           </div>
         </div>
       )}
     </section>
 
-    <!-- 特性介绍 -->
     <section class="features">
       <div class="feature">
-        <h3>Passwordless Login</h3>
-        <p>Sign in securely with WebAuthn — no passwords to remember or leak.</p>
+        <h3>极速登录</h3>
+        <p>使用账号密码安全登录，无需繁琐步骤。</p>
       </div>
       <div class="feature">
-        <h3>Real Profiles</h3>
-        <p>Share your interests, bio, and what you're looking for.</p>
+        <h3>真实资料</h3>
+        <p>展示你的兴趣、简介以及你想寻找的那个人。</p>
       </div>
       <div class="feature">
-        <h3>Private by Design</h3>
-        <p>Your data stays with you. Only matched people can chat.</p>
+        <h3>隐私保护</h3>
+        <p>你的数据只属于你。只有互相匹配的人才能聊天。</p>
       </div>
     </section>
 
-    <!-- 联系表单（保留，放在底部） -->
     <section class="contact">
-      <h2>Contact</h2>
-      <p class="contact-note">Questions or feedback? Drop a message.</p>
+      <h2>联系我们</h2>
+      <p class="contact-note">有问题或反馈？请给我们留言。</p>
       <form method="POST" action="/api/contact" class="contact-form">
         <label>
-          Email
+          邮箱
           <input type="email" name="email" required />
         </label>
         <label>
-          Message
+          留言内容
           <textarea name="message" rows="3" required></textarea>
         </label>
-        <button type="submit" class="btn btn-primary">Send</button>
+        <button type="submit" class="btn btn-primary">发送</button>
       </form>
     </section>
   </main>
 </Layout>
 
 <style>
-  main {
-    margin: auto;
-    padding: 2rem 1.5rem;
-    max-width: 64ch;
-  }
-
-  .hero {
-    text-align: center;
-    padding: 2rem 0 1.5rem;
-  }
-
-  .hero h1 {
-    font-size: 2.5rem;
-    font-weight: 700;
-    margin-bottom: 0.5rem;
-  }
-
-  .tagline {
-    font-size: 1.15rem;
-    color: #555;
-    margin-bottom: 1.5rem;
-  }
-
-  .cta-group {
-    margin-top: 1rem;
-  }
-
-  .intro,
-  .welcome {
-    margin-bottom: 1rem;
-  }
-
-  .cta-row {
-    display: flex;
-    gap: 0.75rem;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-
-  .btn {
-    display: inline-block;
-    padding: 0.6rem 1.25rem;
-    border-radius: 6px;
-    font-weight: 600;
-    text-decoration: none;
-    transition: background 0.2s;
-  }
-
-  .btn-primary {
-    background: #4f46e5;
-    color: #fff;
-  }
-
-  .btn-primary:hover {
-    background: #4338ca;
-  }
-
-  .btn-secondary {
-    background: #e5e7eb;
-    color: #111;
-  }
-
-  .btn-secondary:hover {
-    background: #d1d5db;
-  }
-
-  .coming-soon {
-    margin-top: 1rem;
-    font-size: 0.9rem;
-    color: #888;
-  }
-
-  .features {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 1rem;
-    margin: 2.5rem 0;
-  }
-
-  .feature {
-    padding: 1rem;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-  }
-
-  .feature h3 {
-    font-size: 1rem;
-    font-weight: 600;
-    margin-bottom: 0.4rem;
-  }
-
-  .feature p {
-    font-size: 0.9rem;
-    color: #555;
-  }
-
-  .contact {
-    margin-top: 2rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid #e5e7eb;
-  }
-
-  .contact h2 {
-    font-size: 1.25rem;
-    font-weight: 600;
-    margin-bottom: 0.4rem;
-  }
-
-  .contact-note {
-    font-size: 0.9rem;
-    color: #666;
-    margin-bottom: 1rem;
-  }
-
-  .contact-form {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .contact-form label {
-    display: flex;
-    flex-direction: column;
-    font-size: 0.9rem;
-    font-weight: 500;
-    gap: 0.25rem;
-  }
-
-  .contact-form input,
-  .contact-form textarea {
-    padding: 0.5rem 0.75rem;
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
-    font-family: inherit;
-  }
-
-  .contact-form button {
-    align-self: flex-start;
-    cursor: pointer;
-    border: none;
-  }
+  /* 这里的 CSS 代码完全不用变，直接保留你原来的就行 */
+  main { margin: auto; padding: 2rem 1.5rem; max-width: 64ch; }
+  .hero { text-align: center; padding: 2rem 0 1.5rem; }
+  .hero h1 { font-size: 2.5rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .tagline { font-size: 1.15rem; color: #555; margin-bottom: 1.5rem; }
+  .cta-group { margin-top: 1rem; }
+  .intro, .welcome { margin-bottom: 1rem; }
+  .cta-row { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 0.6rem 1.25rem; border-radius: 6px; font-weight: 600; text-decoration: none; transition: background 0.2s; }
+  .btn-primary { background: #4f46e5; color: #fff; }
+  .btn-primary:hover { background: #4338ca; }
+  .btn-secondary { background: #e5e7eb; color: #111; }
+  .btn-secondary:hover { background: #d1d5db; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin: 2.5rem 0; }
+  .feature { padding: 1rem; border: 1px solid #e5e7eb; border-radius: 8px; }
+  .feature h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.4rem; }
+  .feature p { font-size: 0.9rem; color: #555; }
+  .contact { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #e5e7eb; }
+  .contact h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.4rem; }
+  .contact-note { font-size: 0.9rem; color: #666; margin-bottom: 1rem; }
+  .contact-form { display: flex; flex-direction: column; gap: 0.75rem; }
+  .contact-form label { display: flex; flex-direction: column; font-size: 0.9rem; font-weight: 500; gap: 0.25rem; }
+  .contact-form input, .contact-form textarea { padding: 0.5rem 0.75rem; border: 1px solid #d1d5db; border-radius: 6px; font-family: inherit; }
+  .contact-form button { align-self: flex-start; cursor: pointer; border: none; }
 </style>

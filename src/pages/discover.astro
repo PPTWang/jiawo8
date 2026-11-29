@@ -13,23 +13,23 @@ if (username) {
 }
 ---
 
-<Layout title="Discover">
+<Layout title="发现">
   <Header />
   <main>
     {
       !username ? (
-        <div>
-          <p>Please <a href="/login" class="underline font-bold text-indigo-600">log in</a> to discover people.</p>
+        <div class="text-center mt-10">
+          <p>请 <a href="/login" class="underline font-bold text-indigo-600">登录</a> 以发现其他用户。</p>
         </div>
       ) : (
         <div>
           {matched && (
             <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-6 text-center">
-              It's a match! 🎉 You can now chat with them in the Matches section.
+              配对成功！🎉 你现在可以在匹配列表和他们聊天了。
             </div>
           )}
 
-          <h1 class="text-2xl font-bold mb-6 text-center">Discover</h1>
+          <h1 class="text-2xl font-bold mb-6 text-center">发现</h1>
 
           {user ? (
             <div class="max-w-md mx-auto bg-white rounded-lg shadow-md p-6 border border-gray-100">
@@ -53,22 +53,22 @@ if (username) {
                   <input type="hidden" name="target_user_id" value={user.id} />
                   <input type="hidden" name="action" value="pass" />
                   <button type="submit" class="bg-gray-200 text-gray-800 px-8 py-2 rounded hover:bg-gray-300 transition-colors">
-                    Pass
+                    跳过
                   </button>
                 </form>
                 <form method="POST" action="/api/discover">
                   <input type="hidden" name="target_user_id" value={user.id} />
                   <input type="hidden" name="action" value="like" />
                   <button type="submit" class="bg-indigo-600 text-white px-8 py-2 rounded hover:bg-indigo-700 transition-colors">
-                    Like
+                    喜欢
                   </button>
                 </form>
               </div>
             </div>
           ) : (
             <div class="text-center py-12">
-              <p class="text-gray-500 mb-4 text-lg">You've seen everyone for now!</p>
-              <p class="text-sm text-gray-400">Check back later or invite more friends to join.</p>
+              <p class="text-gray-500 mb-4 text-lg">暂时没有更多用户了！</p>
+              <p class="text-sm text-gray-400">请稍后再来或邀请更多朋友加入。</p>
             </div>
           )}
         </div>
@@ -78,9 +78,5 @@ if (username) {
 </Layout>
 
 <style>
-  main {
-    margin: auto;
-    padding: 2rem 1.5rem;
-    max-width: 64ch;
-  }
+  main { margin: auto; padding: 2rem 1.5rem; max-width: 64ch; }
 </style>
