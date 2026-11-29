@@ -1,0 +1,123 @@
+---
+import Header from "../components/Header.astro";
+import Layout from "../layouts/Layout.astro";
+import { getProfile } from "../db";
+
+const username = Astro.locals.username;
+const profile = username ? await getProfile(Astro.request, username) : null;
+const updated = Astro.url.searchParams.get("updated") === "1";
+const error = Astro.url.searchParams.get("error");
+---
+
+<Layout title="My Profile">
+  <Header />
+  <main>
+    {
+      username && profile ? (
+        <div>
+          <h1 class="text-2xl font-bold mb-4">My Profile</h1>
+
+          {updated && (
+            <p class="mb-4 text-green-600">Profile saved.</p>
+          )}
+          {error && (
+            <p class="mb-4 text-red-600">{error}</p>
+          )}
+
+          <form method="POST" action="/api/profile" class="space-y-4">
+            <div>
+              <label class="block font-medium" for="nickname">Nickname</label>
+              <input
+                id="nickname"
+                name="nickname"
+                type="text"
+                value={profile.nickname ?? ""}
+                class="w-full border rounded px-3 py-2"
+              />
+            </div>
+
+            <div>
+              <label class="block font-medium" for="gender">Gender</label>
+              <select
+                id="gender"
+                name="gender"
+                class="w-full border rounded px-3 py-2"
+              >
+                <option value="">Prefer not to say</option>
+                <option value="female" selected={profile.gender === "female"}>Female</option>
+                <option value="male" selected={profile.gender === "male"}>Male</option>
+                <option value="other" selected={profile.gender === "other"}>Other</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-medium" for="birthdate">Birthdate</label>
+              <input
+                id="birthdate"
+                name="birthdate"
+                type="date"
+                value={profile.birthdate ?? ""}
+                class="w-full border rounded px-3 py-2"
+              />
+            </div>
+
+            <div>
+              <label class="block font-medium" for="location">Location</label>
+              <input
+                id="location"
+                name="location"
+                type="text"
+                value={profile.location ?? ""}
+                class="w-full border rounded px-3 py-2"
+              />
+            </div>
+
+            <div>
+              <label class="block font-medium" for="bio">Bio</label>
+              <textarea
+                id="bio"
+                name="bio"
+                rows="4"
+                class="w-full border rounded px-3 py-2"
+              >{profile.bio ?? ""}</textarea>
+            </div>
+
+            <div>
+              <label class="block font-medium" for="interests">
+                Interests <span class="text-gray-500 text-sm">(comma separated)</span>
+              </label>
+              <input
+                id="interests"
+                name="interests"
+                type="text"
+                value={profile.interests ?? ""}
+                placeholder="hiking, cooking, music"
+                class="w-full border rounded px-3 py-2"
+              />
+            </div>
+
+            <button
+              type="submit"
+              class="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700"
+            >
+              Save
+            </button>
+          </form>
+        </div>
+      ) : (
+        <div>
+          <p>Please <a href="/login" class="underline font-bold decoration-indigo-500">log in</a> to edit your profile.</p>
+          <p>If you haven't registered yet, you can do that <a href="/register" class="underline font-bold decoration-indigo-500">here</a>.</p>
+        </div>
+      )
+    }
+  </main>
+</Layout>
+
+<style>
+  main {
+    margin: auto;
+    padding: 1.5rem;
+    max-width: 60ch;
+  }
+</style>

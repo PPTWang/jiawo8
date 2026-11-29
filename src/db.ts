@@ -56,8 +56,8 @@ export async function getCreds(
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
   const query = `
     SELECT json_extract(creds.cred, '$.id') AS cred_id
-    FROM creds 
-    JOIN users ON creds.user_id = users.id 
+    FROM creds
+    JOIN users ON creds.user_id = users.id
     WHERE users.username = ?1;`;
   const stmt = SITE_DB.prepare(query).bind(username);
   const result = await stmt.all();
@@ -116,8 +116,8 @@ export async function createSession(
   const query = `
     INSERT INTO sessions (session_id, user_id, expires_at)
     VALUES (
-        ?1, 
-        (SELECT id FROM users WHERE username = ?2), 
+        ?1,
+        (SELECT id FROM users WHERE username = ?2),
         DATETIME('now', '+24 hours')
     );`;
   await SITE_DB.prepare(query).bind(sid, username).run();
@@ -134,7 +134,7 @@ export async function userFromSession(
     return null;
   }
   const query = `
-    SELECT username FROM sessions 
+    SELECT username FROM sessions
     JOIN users ON sessions.user_id = users.id
     WHERE session_id = ?1 AND expires_at > DATETIME('now')
     `;
@@ -200,18 +200,90 @@ export async function getMessages(request: Request): Promise<any[]> {
 }
 
 export async function getFeaturedPosts(request: Request): Promise<any[]> {
-    const runtime = getRuntime(request);
-    const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-    const query = `
-      SELECT * FROM featured_posts
-      ORDER BY created_at DESC`;
-    const stmt = SITE_DB.prepare(query);
-    const result = await stmt.all();
-    if (!result.success) {
-      return [];
-    }
-    if (!result.results) {
-      return [];
-    }
-    return result.results;
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const query = `
+    SELECT * FROM featured_posts
+    ORDER BY created_at DESC`;
+  const stmt = SITE_DB.prepare(query);
+  const result = await stmt.all();
+  if (!result.success) {
+    return [];
   }
+  if (!result.results) {
+    return [];
+  }
+  return result.results;
+}
+
+// ============================================
+// 交友资料相关（新增）
+// ============================================
+
+export interface UserProfile {
+  id: number;
+  username: string;
+  nickname: string | null;
+  gender: string | null;
+  birthdate: string | null;
+  location: string | null;
+  bio: string | null;
+  interests: string | null;
+  avatar_url: string | null;
+  is_active: number;
+  last_seen: string | null;
+  created_at: string | null;
+}
+
+export async function getProfile(
+  request: Request,
+  username: string
+): Promise<UserProfile | null> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const query = `
+    SELECT id, username, nickname, gender, birthdate, location,
+           bio, interests, avatar_url, is_active, last_seen, created_at
+    FROM users
+    WHERE username = ?1`;
+  const stmt = SITE_DB.prepare(query).bind(username);
+  const row = await stmt.first<UserProfile>();
+  return row ?? null;
+}
+
+export async function updateProfile(
+  request: Request,
+  username: string,
+  data: {
+    nickname: string | null;
+    gender: string | null;
+    birthdate: string | null;
+    location: string | null;
+    bio: string | null;
+    interests: string | null;
+  }
+): Promise<void> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const query = `
+    UPDATE users
+    SET nickname = ?1,
+        gender = ?2,
+        birthdate = ?3,
+        location = ?4,
+        bio = ?5,
+        interests = ?6,
+        last_seen = DATETIME('now')
+    WHERE username = ?7`;
+  await SITE_DB.prepare(query)
+    .bind(
+      data.nickname,
+      data.gender,
+      data.birthdate,
+      data.location,
+      data.bio,
+      data.interests,
+      username
+    )
+    .run();
+}
