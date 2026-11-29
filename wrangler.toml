@@ -1,6 +1,7 @@
-name = "jiawo8" # 或你的项目名
+name = "jiawo8"
 compatibility_date = "2023-06-27"
 compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "./dist"  # 这是给 Pages 用的关键配置
 
 [[d1_databases]]
 binding = "SITE_DB"
