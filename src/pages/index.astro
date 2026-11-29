@@ -1,66 +1,220 @@
 ---
-import FeaturedPost from "../components/FeaturedPost.astro";
 import Header from "../components/Header.astro";
-import { getFeaturedPosts } from "../db";
 import Layout from "../layouts/Layout.astro";
-const ts_site_key = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
-const posts = await getFeaturedPosts(Astro.request);
+
+const username = Astro.locals.username;
+const site_name = import.meta.env.PUBLIC_SITE_NAME;
+const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE;
 ---
 
 <Layout>
   <Header />
 
   <main>
-    {
-      posts.map((post) => (
-        <FeaturedPost title={post.title} url={post.url} dateStr={post.created_at} />
-      ))
-    }
-    <form action="/api/contact" method="POST" class="">
-      <div class="mb-4">
-        <label for="email" class="block text-gray-700 text-sm font-bold mb-2"
-          >Email:</label
-        >
-        <input
-          type="email"
-          id="email"
-          name="email"
-          placeholder="Enter your email"
-          class="border border-gray-300 rounded-md px-4 py-2 w-full focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-          required
-        />
+    <!-- Hero 区 -->
+    <section class="hero">
+      <h1>{site_name}</h1>
+      <p class="tagline">{site_tagline}</p>
+
+      {username ? (
+        <div class="cta-group">
+          <p class="welcome">Welcome back, <strong>{username}</strong>.</p>
+          <div class="cta-row">
+            <a href="/profile" class="btn btn-primary">My Profile</a>
+            <a href="/friends" class="btn btn-secondary">Friends Area</a>
+          </div>
+          <p class="coming-soon">
+            Discover &amp; Matches are coming soon.
+          </p>
+        </div>
+      ) : (
+        <div class="cta-group">
+          <p class="intro">
+            Meet interesting people. No passwords, no spam — just genuine connections.
+          </p>
+          <div class="cta-row">
+            <a href="/register" class="btn btn-primary">Get Started</a>
+            <a href="/login" class="btn btn-secondary">Log In</a>
+          </div>
+        </div>
+      )}
+    </section>
+
+    <!-- 特性介绍 -->
+    <section class="features">
+      <div class="feature">
+        <h3>Passwordless Login</h3>
+        <p>Sign in securely with WebAuthn — no passwords to remember or leak.</p>
       </div>
-      <div class="mb-4">
-        <label for="message" class="block text-gray-700 text-sm font-bold mb-2"
-          >Message:</label
-        >
-        <textarea
-          id="message"
-          name="message"
-          rows="4"
-          placeholder="Enter your message"
-          class="border border-gray-300 rounded-md px-4 py-2 w-full focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-          required></textarea>
+      <div class="feature">
+        <h3>Real Profiles</h3>
+        <p>Share your interests, bio, and what you're looking for.</p>
       </div>
-      <div class="cf-turnstile" data-sitekey={ts_site_key}></div>
-      <div class="text-center">
-        <button
-          type="submit"
-          class="bg-purple-500 text-white py-2 px-4 rounded-md hover:bg-purple-600"
-          >Contact Me</button
-        >
+      <div class="feature">
+        <h3>Private by Design</h3>
+        <p>Your data stays with you. Only matched people can chat.</p>
       </div>
-    </form>
+    </section>
+
+    <!-- 联系表单（保留，放在底部） -->
+    <section class="contact">
+      <h2>Contact</h2>
+      <p class="contact-note">Questions or feedback? Drop a message.</p>
+      <form method="POST" action="/api/contact" class="contact-form">
+        <label>
+          Email
+          <input type="email" name="email" required />
+        </label>
+        <label>
+          Message
+          <textarea name="message" rows="3" required></textarea>
+        </label>
+        <button type="submit" class="btn btn-primary">Send</button>
+      </form>
+    </section>
   </main>
 </Layout>
 
 <style>
   main {
     margin: auto;
-    padding: 1.5rem;
-    max-width: 60ch;
+    padding: 2rem 1.5rem;
+    max-width: 64ch;
+  }
+
+  .hero {
+    text-align: center;
+    padding: 2rem 0 1.5rem;
+  }
+
+  .hero h1 {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+
+  .tagline {
+    font-size: 1.15rem;
+    color: #555;
+    margin-bottom: 1.5rem;
+  }
+
+  .cta-group {
+    margin-top: 1rem;
+  }
+
+  .intro,
+  .welcome {
+    margin-bottom: 1rem;
+  }
+
+  .cta-row {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    display: inline-block;
+    padding: 0.6rem 1.25rem;
+    border-radius: 6px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.2s;
+  }
+
+  .btn-primary {
+    background: #4f46e5;
+    color: #fff;
+  }
+
+  .btn-primary:hover {
+    background: #4338ca;
+  }
+
+  .btn-secondary {
+    background: #e5e7eb;
+    color: #111;
+  }
+
+  .btn-secondary:hover {
+    background: #d1d5db;
+  }
+
+  .coming-soon {
+    margin-top: 1rem;
+    font-size: 0.9rem;
+    color: #888;
+  }
+
+  .features {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+    margin: 2.5rem 0;
+  }
+
+  .feature {
+    padding: 1rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+  }
+
+  .feature h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.4rem;
+  }
+
+  .feature p {
+    font-size: 0.9rem;
+    color: #555;
+  }
+
+  .contact {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid #e5e7eb;
+  }
+
+  .contact h2 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 0.4rem;
+  }
+
+  .contact-note {
+    font-size: 0.9rem;
+    color: #666;
+    margin-bottom: 1rem;
+  }
+
+  .contact-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .contact-form label {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.9rem;
+    font-weight: 500;
+    gap: 0.25rem;
+  }
+
+  .contact-form input,
+  .contact-form textarea {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-family: inherit;
+  }
+
+  .contact-form button {
+    align-self: flex-start;
+    cursor: pointer;
+    border: none;
   }
 </style>
-
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer
-></script>
