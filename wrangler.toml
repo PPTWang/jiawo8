@@ -1,8 +1,15 @@
 name = "jiawo8"
 compatibility_date = "2023-06-27"
 compatibility_flags = ["nodejs_compat"]
-pages_build_output_dir = "./dist"  # 这是给 Pages 用的关键配置
 
+# 1. 明确指定 Worker 入口点
+main = "@astrojs/cloudflare/entrypoints/server"
+
+# 2. 声明静态资源目录
+[assets]
+directory = "./dist"
+
+# 3. 你已有的 D1 数据库绑定
 [[d1_databases]]
 binding = "SITE_DB"
 database_name = "site"
