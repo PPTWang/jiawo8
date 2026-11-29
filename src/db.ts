@@ -1,6 +1,5 @@
 import { getRuntime } from "@astrojs/cloudflare/runtime";
 import type { D1Database } from "@cloudflare/workers-types";
-import type { RegistrationParsed } from "@passwordless-id/webauthn/dist/esm/types";
 
 export async function setNonce(request: Request): Promise<string> {
   const runtime = getRuntime(request);
@@ -32,63 +31,6 @@ export async function getNonce(
   return foundNonce;
 }
 
-export async function saveRegistration(
-  request: Request,
-  reg: RegistrationParsed,
-  msg: string
-): Promise<void> {
-  const runtime = getRuntime(request);
-  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  const serialized = JSON.stringify(reg.credential);
-  await SITE_DB.prepare(
-    "INSERT INTO reg_requests (username, message, cred) VALUES (?1, ?2, ?3)"
-  )
-    .bind(reg.username, msg, serialized)
-    .run();
-  return;
-}
-
-export async function getCreds(
-  request: Request,
-  username: string
-): Promise<string[]> {
-  const runtime = getRuntime(request);
-  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  const query = `
-    SELECT json_extract(creds.cred, '$.id') AS cred_id
-    FROM creds
-    JOIN users ON creds.user_id = users.id
-    WHERE users.username = ?1;`;
-  const stmt = SITE_DB.prepare(query).bind(username);
-  const result = await stmt.all();
-  if (!result.success) {
-    return [];
-  }
-  if (!result.results) {
-    return [];
-  }
-  let creds: string[] = [];
-  result.results.forEach(function (row) {
-    // @ts-ignore
-    creds.push(row.cred_id);
-  });
-  return creds;
-}
-
-export async function getCred(
-  request: Request,
-  cred_id: string
-): Promise<string> {
-  const runtime = getRuntime(request);
-  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  const query = `
-    SELECT cred
-    FROM creds
-    WHERE json_extract(creds.cred, '$.id') = ?1;`;
-  const stmt = SITE_DB.prepare(query).bind(cred_id);
-  const result: string = await stmt.first("cred");
-  return result;
-}
 
 export async function getUser(
   request: Request,
@@ -106,23 +48,6 @@ export async function getUser(
   return username;
 }
 
-export async function createSession(
-  request: Request,
-  username: string
-): Promise<string> {
-  const runtime = getRuntime(request);
-  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  const sid = crypto.randomUUID();
-  const query = `
-    INSERT INTO sessions (session_id, user_id, expires_at)
-    VALUES (
-        ?1,
-        (SELECT id FROM users WHERE username = ?2),
-        DATETIME('now', '+24 hours')
-    );`;
-  await SITE_DB.prepare(query).bind(sid, username).run();
-  return sid;
-}
 
 export async function userFromSession(
   request: Request,
@@ -214,6 +139,50 @@ export async function getFeaturedPosts(request: Request): Promise<any[]> {
     return [];
   }
   return result.results;
+}
+
+// 在 src/db.ts 中替换/新增以下函数
+
+// 新增：创建普通密码用户
+export async function createUser(
+  request: Request,
+  username: string,
+  passwordHash: string
+): Promise<number> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const result = await SITE_DB.prepare(
+    "INSERT INTO users (username, password_hash) VALUES (?1, ?2) RETURNING id"
+  ).bind(username, passwordHash).first<{ id: number }>();
+  
+  if (!result) throw new Error("Failed to create user");
+  return result.id;
+}
+
+// 替换：根据用户名获取用户（用于登录验证）
+export async function getUserByUsername(
+  request: Request,
+  username: string
+): Promise<{ id: number; username: string; password_hash: string | null } | null> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const query = `SELECT id, username, password_hash FROM users WHERE username = ?1`;
+  const stmt = SITE_DB.prepare(query).bind(username);
+  return await stmt.first();
+}
+
+// 替换：创建会话（改为直接传入 userId，而不是通过 cred_id 查询）
+export async function createSession(
+  request: Request,
+  userId: number
+): Promise<string> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const sid = crypto.randomUUID();
+  await SITE_DB.prepare(
+    "INSERT INTO sessions (session_id, user_id, expires_at) VALUES (?1, ?2, DATETIME('now', '+24 hours'))"
+  ).bind(sid, userId).run();
+  return sid;
 }
 
 // ============================================
