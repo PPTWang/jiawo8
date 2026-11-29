@@ -2,8 +2,8 @@ name = "jiawo8"
 compatibility_date = "2023-06-27"
 compatibility_flags = ["nodejs_compat"]
 
-# 1. 明确指定 Worker 入口点
-main = "@astrojs/cloudflare/entrypoints/server"
+# 1. 明确指定 Worker 的入口脚本就是构建产物里的 _worker.js 文件
+main = "dist/_worker.js"
 
 # 2. 声明静态资源目录
 [assets]

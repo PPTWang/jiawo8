@@ -287,3 +287,80 @@ export async function updateProfile(
     )
     .run();
 }
+// ============================================
+// 发现与匹配逻辑
+// ============================================
+
+export interface DiscoverUser {
+  id: number;
+  username: string;
+  nickname: string | null;
+  bio: string | null;
+  interests: string | null;
+  location: string | null;
+  birthdate: string | null;
+  avatar_url: string | null;
+}
+
+export async function getDiscoverableUser(
+  request: Request,
+  currentUsername: string
+): Promise<DiscoverUser | null> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const query = `
+    SELECT u.id, u.username, u.nickname, u.bio, u.interests, u.location, u.birthdate, u.avatar_url
+    FROM users u
+    WHERE u.username != ?1
+      AND u.id NOT IN (
+        SELECT l.target_user_id FROM likes l
+        WHERE l.user_id = (SELECT id FROM users WHERE username = ?1)
+      )
+      AND u.is_active = 1
+    ORDER BY RANDOM()
+    LIMIT 1;
+  `;
+  const stmt = SITE_DB.prepare(query).bind(currentUsername);
+  const row = await stmt.first<DiscoverUser>();
+  return row ?? null;
+}
+
+export async function recordAction(
+  request: Request,
+  currentUsername: string,
+  targetUserId: number,
+  action: "like" | "pass"
+): Promise<{ matched: boolean }> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+
+  // 获取当前用户 ID
+  const getCurrentId = await SITE_DB.prepare("SELECT id FROM users WHERE username = ?1").bind(currentUsername).first<{id: number}>();
+  if (!getCurrentId) throw new Error("Current user not found");
+  const currentId = getCurrentId.id;
+
+  // 插入操作记录
+  await SITE_DB.prepare(
+    "INSERT INTO likes (user_id, target_user_id, action) VALUES (?1, ?2, ?3)"
+  ).bind(currentId, targetUserId, action).run();
+
+  let matched = false;
+
+  // 如果是喜欢，检查是否互相喜欢
+  if (action === "like") {
+    const checkLike = await SITE_DB.prepare(
+      "SELECT id FROM likes WHERE user_id = ?1 AND target_user_id = ?2 AND action = 'like'"
+    ).bind(targetUserId, currentId).first();
+
+    if (checkLike) {
+      const a = Math.min(currentId, targetUserId);
+      const b = Math.max(currentId, targetUserId);
+      await SITE_DB.prepare(
+        "INSERT OR IGNORE INTO matches (user_a, user_b) VALUES (?1, ?2)"
+      ).bind(a, b).run();
+      matched = true;
+    }
+  }
+
+  return { matched };
+}
