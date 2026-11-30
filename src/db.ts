@@ -380,3 +380,82 @@ export async function getMatches(
   
   return result.results || [];
 }
+
+// ============================================
+// 留言板（聊天）逻辑
+// ============================================
+
+export interface ChatMessage {
+  id: number;
+  sender_id: number;
+  content: string;
+  created_at: string;
+  sender_name: string;
+}
+
+// 验证当前用户是否有权访问该 match_id，并返回对方的基本信息
+export async function getMatchDetails(
+  request: Request,
+  matchId: number,
+  currentUsername: string
+): Promise<{ other_user_id: number; other_username: string } | null> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+
+  const query = `
+    SELECT 
+      u.id AS other_user_id, 
+      u.username AS other_username
+    FROM matches m
+    JOIN users u ON (
+      CASE 
+        WHEN m.user_a = (SELECT id FROM users WHERE username = ?1) THEN u.id = m.user_b
+        ELSE u.id = m.user_a
+      END
+    )
+    WHERE m.id = ?2
+      AND (m.user_a = (SELECT id FROM users WHERE username = ?1) OR m.user_b = (SELECT id FROM users WHERE username = ?1));
+  `;
+  const stmt = SITE_DB.prepare(query).bind(currentUsername, matchId);
+  return await stmt.first<{ other_user_id: number; other_username: string }>();
+}
+
+// 获取历史留言
+export async function getChatMessages(
+  request: Request,
+  matchId: number
+): Promise<ChatMessage[]> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+
+  const query = `
+    SELECT 
+      cm.id, 
+      cm.sender_id, 
+      cm.content, 
+      cm.created_at,
+      u.username AS sender_name
+    FROM chat_messages cm
+    JOIN users u ON cm.sender_id = u.id
+    WHERE cm.match_id = ?1 AND cm.deleted_at IS NULL
+    ORDER BY cm.created_at ASC;
+  `;
+  const stmt = SITE_DB.prepare(query).bind(matchId);
+  const result = await stmt.all<ChatMessage>();
+  return result.results || [];
+}
+
+// 发送留言
+export async function sendChatMessage(
+  request: Request,
+  matchId: number,
+  senderId: number,
+  content: string
+): Promise<void> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+
+  await SITE_DB.prepare(
+    "INSERT INTO chat_messages (match_id, sender_id, content) VALUES (?1, ?2, ?3)"
+  ).bind(matchId, senderId, content).run();
+}

@@ -1,0 +1,82 @@
+---
+import Header from "../../components/Header.astro";
+import Layout from "../../layouts/Layout.astro";
+import { getMatchDetails, getChatMessages, getUserByUsername } from "../../db";
+
+const username = Astro.locals.username;
+if (!username) {
+  return Astro.redirect("/login");
+}
+
+const matchId = parseInt(Astro.params.matchId as string, 10);
+if (isNaN(matchId)) {
+  return Astro.redirect("/matches");
+}
+
+// 验证权限并获取对方信息
+const match = await getMatchDetails(Astro.request, matchId, username);
+if (!match) {
+  return Astro.redirect("/matches");
+}
+
+const messages = await getChatMessages(Astro.request, matchId);
+const currentUser = await getUserByUsername(Astro.request, username);
+const currentUserId = currentUser?.id;
+---
+
+<Layout title={`与 ${match.other_username} 的留言板`}>
+  <Header />
+  <main>
+    <div class="max-w-2xl mx-auto">
+      <div class="mb-6 flex items-center justify-between">
+        <h1 class="text-2xl font-bold">与 {match.other_username} 的留言板</h1>
+        <a href="/matches" class="text-sm text-indigo-600 hover:underline">返回配对列表</a>
+      </div>
+
+      <!-- 留言展示区 -->
+      <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 h-96 overflow-y-auto flex flex-col gap-4 mb-4 shadow-inner">
+        {messages.length === 0 ? (
+          <p class="text-gray-400 text-center my-auto">还没有留言，打个招呼吧！</p>
+        ) : (
+          messages.map((msg) => {
+            const isMe = msg.sender_id === currentUserId;
+            return (
+              <div class={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
+                <span class="text-xs text-gray-500 mb-1 ml-1 mr-1">
+                  {isMe ? "我" : msg.sender_name} • {new Date(msg.created_at + 'Z').toLocaleString('zh-CN')}
+                </span>
+                <div class={`px-4 py-2 rounded-lg max-w-[80%] break-words ${isMe ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-white border border-gray-200 text-gray-800 rounded-tl-none'}`}>
+                  {msg.content}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      <!-- 留言输入区 -->
+      <form method="POST" action="/api/chat" class="flex gap-2">
+        <input type="hidden" name="match_id" value={matchId} />
+        <input 
+          type="text" 
+          name="content" 
+          required 
+          placeholder="写下你的留言..." 
+          class="flex-1 border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          autocomplete="off"
+        />
+        <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+          发送
+        </button>
+      </form>
+    </div>
+  </main>
+</Layout>
+
+<style>
+  main {
+    margin: auto;
+    padding: 2rem 1.5rem;
+    max-width: 64ch;
+  }
+</style>
