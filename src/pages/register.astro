@@ -2,8 +2,8 @@
 import Header from "../components/Header.astro";
 import Layout from "../layouts/Layout.astro";
 
-const params = new URL(Astro.request.url).searchParams;
-const errorCode = params.get("error");
+const errorCode = Astro.url.searchParams.get("error");
+
 let errorMsg = "";
 if (errorCode === "invalid") errorMsg = "输入无效，密码至少需要6位。";
 if (errorCode === "taken") errorMsg = "该用户名已被占用，请换一个。";
