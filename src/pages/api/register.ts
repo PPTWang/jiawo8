@@ -8,12 +8,12 @@ export const post: APIRoute = async ({ request, redirect }) => {
   const password = form.get("password")?.toString();
 
   if (!username || !password || password.length < 6) {
-    return redirect("/register?error=Invalid+input");
+    return redirect("/register?error=invalid");
   }
 
   const existing = await getUserByUsername(request, username);
   if (existing) {
-    return redirect("/register?error=Username+already+taken");
+    return redirect("/register?error=taken");
   }
 
   const hash = await hashPassword(password);

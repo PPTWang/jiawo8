@@ -8,17 +8,17 @@ export const post: APIRoute = async ({ request, cookies, redirect }) => {
   const password = form.get("password")?.toString();
 
   if (!username || !password) {
-    return redirect("/login?error=Missing+credentials");
+    return redirect("/login?error=missing");
   }
 
   const user = await getUserByUsername(request, username);
   if (!user || !user.password_hash) {
-    return redirect("/login?error=Invalid+credentials");
+    return redirect("/login?error=wrong");
   }
 
   const valid = await verifyPassword(password, user.password_hash);
   if (!valid) {
-    return redirect("/login?error=Invalid+credentials");
+    return redirect("/login?error=wrong");
   }
 
   const sid = await createSession(request, user.id);
