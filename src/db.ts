@@ -333,3 +333,50 @@ export async function recordAction(
 
   return { matched };
 }
+
+// ============================================
+// 获取匹配列表
+// ============================================
+
+export interface MatchedUser {
+  match_id: number;
+  user_id: number;
+  username: string;
+  nickname: string | null;
+  avatar_url: string | null;
+  matched_at: string;
+}
+
+export async function getMatches(
+  request: Request,
+  currentUsername: string
+): Promise<MatchedUser[]> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  
+  // 这个查询逻辑是：找出当前用户的 ID，然后在 matches 表里找对方，再 JOIN users 表拿对方资料
+  const query = `
+    SELECT 
+      m.id AS match_id,
+      u.id AS user_id,
+      u.username,
+      u.nickname,
+      u.avatar_url,
+      m.created_at AS matched_at
+    FROM matches m
+    JOIN users u ON (
+      CASE 
+        WHEN m.user_a = (SELECT id FROM users WHERE username = ?1) THEN u.id = m.user_b
+        ELSE u.id = m.user_a
+      END
+    )
+    WHERE m.user_a = (SELECT id FROM users WHERE username = ?1)
+       OR m.user_b = (SELECT id FROM users WHERE username = ?1)
+    ORDER BY m.created_at DESC;
+  `;
+  
+  const stmt = SITE_DB.prepare(query).bind(currentUsername);
+  const result = await stmt.all<MatchedUser>();
+  
+  return result.results || [];
+}
