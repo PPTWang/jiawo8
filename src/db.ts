@@ -310,7 +310,7 @@ export async function recordAction(
 
   // 插入操作记录
   await SITE_DB.prepare(
-    "INSERT INTO likes (user_id, target_user_id, action) VALUES (?1, ?2, ?3)"
+    "INSERT OR IGNORE INTO likes (user_id, target_user_id, action) VALUES (?1, ?2, ?3)"
   ).bind(currentId, targetUserId, action).run();
 
   let matched = false;
@@ -458,4 +458,34 @@ export async function sendChatMessage(
   await SITE_DB.prepare(
     "INSERT INTO chat_messages (match_id, sender_id, content) VALUES (?1, ?2, ?3)"
   ).bind(matchId, senderId, content).run();
+}
+
+// ============================================
+// 获取最新注册用户
+// ============================================
+
+export async function getLatestUsers(
+  request: Request,
+  currentUsername?: string | null
+): Promise<DiscoverUser[]> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  
+  let query = `
+    SELECT id, username, nickname, bio, interests, location, birthdate, avatar_url
+    FROM users
+    WHERE is_active = 1
+  `;
+  
+  let stmt;
+  if (currentUsername) {
+    query += ` AND username != ?1 ORDER BY created_at DESC LIMIT 6`;
+    stmt = SITE_DB.prepare(query).bind(currentUsername);
+  } else {
+    query += ` ORDER BY created_at DESC LIMIT 6`;
+    stmt = SITE_DB.prepare(query);
+  }
+  
+  const result = await stmt.all<DiscoverUser>();
+  return result.results || [];
 }
