@@ -3,9 +3,9 @@ export interface Props {
 	title?: string;
 }
 
-const site_name = import.meta.env.PUBLIC_SITE_NAME;
-const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE;
-const formatted_title = `${site_name}: ${site_tagline}`;
+const site_name = import.meta.env.PUBLIC_SITE_NAME || "加我吧";
+const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE || "遇见有趣的人";
+const formatted_title = `${site_name} - ${site_tagline}`;
 
 const defaultProps: Props = {
 	title: formatted_title,

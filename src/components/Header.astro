@@ -1,8 +1,8 @@
 ---
 const data = Astro.locals;
 const site_owner = import.meta.env.PUBLIC_SITE_OWNER;
-const site_name = import.meta.env.PUBLIC_SITE_NAME;
-const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE_TITLECASE;
+const site_name = import.meta.env.PUBLIC_SITE_NAME || "佳缘";
+const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE_TITLECASE || "遇见有趣的人";
 ---
 
 <header class="bg-gray-900 text-white py-4">
@@ -16,13 +16,17 @@ const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE_TITLECASE;
             <p class="text-gray-300 text-sm">{site_tagline}</p>
         </div>
         <ul class="flex space-x-6 mt-4 sm:mt-0 items-center">
+            <!-- 这里加上了首页 -->
+            <li>
+                <a href="/" class="text-gray-300 hover:text-white">首页</a>
+            </li>
+
             {
                 data.username ? (
                     <>
                         <li>
                             <a href="/discover" class="text-gray-300 hover:text-white">发现</a>
                         </li>
-                        <!-- 在 Discover 的 li 后面加上 -->
                         <li>
                             <a href="/matches" class="text-gray-300 hover:text-white">配对</a>
                         </li>
