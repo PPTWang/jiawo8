@@ -5,7 +5,10 @@ import { getProfile } from "../db";
 
 const username = Astro.locals.username;
 const profile = username ? await getProfile(Astro.request, username) : null;
-const updated = Astro.url.searchParams.get("updated") === "1";
+
+const params = new URL(Astro.request.url).searchParams;
+const updated = params.get("updated") === "1";
+const upload = params.get("upload") === "success";
 ---
 
 <Layout title="我的资料">
@@ -17,7 +20,26 @@ const updated = Astro.url.searchParams.get("updated") === "1";
           <h1 class="text-2xl font-bold mb-4">我的资料</h1>
 
           {updated && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">资料已保存。</p>}
+          {upload && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">头像上传成功！</p>}
 
+          <!-- 头像展示与上传区 -->
+          <div class="mb-6 flex items-center gap-4 bg-gray-50 p-4 rounded-lg border border-gray-100">
+            <div class="w-20 h-20 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 text-2xl font-bold overflow-hidden shadow-sm flex-shrink-0">
+              {profile.avatar_url ? (
+                <img src={profile.avatar_url} alt="avatar" class="w-full h-full object-cover" />
+              ) : (
+                (profile.nickname || profile.username).charAt(0).toUpperCase()
+              )}
+            </div>
+            
+            <form method="POST" action="/api/upload-avatar" enctype="multipart/form-data" class="flex flex-col gap-2 w-full">
+              <input type="file" name="avatar" accept="image/jpeg, image/png, image/webp" required class="text-sm w-full file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+              <button type="submit" class="bg-gray-800 text-white px-4 py-1.5 rounded text-sm hover:bg-gray-900 w-fit">上传新头像</button>
+              <p class="text-xs text-gray-500">最大 2MB，支持 JPG/PNG/WebP。每24小时限换一次。</p>
+            </form>
+          </div>
+
+          <!-- 资料表单 -->
           <form method="POST" action="/api/profile" class="space-y-4">
             <div>
               <label class="block font-medium" for="nickname">昵称</label>
@@ -48,7 +70,7 @@ const updated = Astro.url.searchParams.get("updated") === "1";
               <label class="block font-medium" for="interests">兴趣爱好 <span class="text-gray-500 text-sm">(用逗号分隔)</span></label>
               <input id="interests" name="interests" type="text" value={profile.interests ?? ""} placeholder="例如：徒步, 烹饪, 音乐" class="w-full border rounded px-3 py-2" />
             </div>
-            <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700">保存</button>
+            <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700">保存资料</button>
           </form>
         </div>
       ) : (
