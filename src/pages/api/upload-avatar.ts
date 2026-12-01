@@ -9,7 +9,7 @@ export const post: APIRoute = async ({ request, locals }) => {
   const env = runtime.env as Env;
   const { SITE_DB, AVATAR_BUCKET, AI } = env;
 
-  // 1. 频率限制检查 (24小时内只能换一次)
+  // 1. 频率限制检查 (测试阶段：5分钟内只能换一次)
   const userRecord = await SITE_DB.prepare(
     "SELECT id, last_avatar_update FROM users WHERE username = ?1"
   ).bind(username).first<{ id: number, last_avatar_update: string | null }>();
@@ -17,12 +17,17 @@ export const post: APIRoute = async ({ request, locals }) => {
   if (!userRecord) return new Response("User not found", { status: 404 });
 
   if (userRecord.last_avatar_update) {
-    const lastUpdate = new Date(userRecord.last_avatar_update).getTime();
+    // 注意：D1 存的时间类似 "2023-10-27 10:00:00"，加 'Z' 确保被按 UTC 时间正确解析
+    const lastUpdate = new Date(userRecord.last_avatar_update + 'Z').getTime();
     const now = Date.now();
-    const hoursSinceLast = (now - lastUpdate) / (1000 * 60 * 60);
-    if (hoursSinceLast < 24) {
+    
+    // 计算相差的分钟数
+    const minutesSinceLast = (now - lastUpdate) / (1000 * 60);
+    
+    if (minutesSinceLast < 5) {
+      const remainingMinutes = Math.ceil(5 - minutesSinceLast);
       return new Response(JSON.stringify({ 
-        error: `你更换头像太频繁了，请在 ${Math.ceil(24 - hoursSinceLast)} 小时后再试。` 
+        error: `测试阶段限制：你更换头像太频繁了，请在 ${remainingMinutes} 分钟后再试。` 
       }), { status: 429 });
     }
   }
