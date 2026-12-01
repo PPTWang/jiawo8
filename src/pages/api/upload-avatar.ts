@@ -89,7 +89,7 @@ export const post: APIRoute = async ({ request, locals }) => {
 
   // 假设你的站点域名为 jiawo8.com，这里拼接公开访问的图片 URL
   // 注意：R2 默认不支持公网直接访问，你需要给 R2 绑定自定义域名或通过 Worker 代理读取
-  const avatarUrl = `https://your-r2-public-domain.com/${fileName}`; 
+  const avatarUrl = `https://avatar.jiawo8.com/${fileName}`; 
 
   await SITE_DB.prepare(
     "UPDATE users SET avatar_url = ?1, last_avatar_update = CURRENT_TIMESTAMP WHERE id = ?2"
