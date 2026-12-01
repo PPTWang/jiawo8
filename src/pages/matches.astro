@@ -32,7 +32,11 @@ if (username) {
                     {m.nickname ? m.nickname.charAt(0).toUpperCase() : m.username.charAt(0).toUpperCase()}
                   </div>
                   <div class="flex-1">
-                    <h2 class="font-semibold text-lg">{maskSensitive(m.nickname || m.username)}</h2>
+                    <h2 class="font-semibold text-lg">
+                      <a href={`/user/${m.username}`} class="hover:underline hover:text-indigo-600">
+                      {maskSensitive(m.nickname || m.username)}
+                      </a>
+                    </h2>
                     <p class="text-xs text-gray-400 mb-2">匹配于 {new Date(m.matched_at).toLocaleDateString()}</p>
                     <!-- 下一步会接入聊天页面 -->
                     <a href={`/chat/${m.match_id}`} class="inline-block bg-indigo-50 text-indigo-700 text-sm px-3 py-1 rounded hover:bg-indigo-100 transition-colors">

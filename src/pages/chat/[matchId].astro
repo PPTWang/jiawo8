@@ -30,7 +30,9 @@ const currentUserId = currentUser?.id;
   <main>
     <div class="max-w-2xl mx-auto">
       <div class="mb-6 flex items-center justify-between">
-        <h1 class="text-2xl font-bold">与 {maskSensitive(match.other_username)} 的留言板</h1>
+       <h1 class="text-2xl font-bold">
+        与 <a href={`/user/${match.other_username}`} class="text-indigo-600 hover:underline">{maskSensitive(match.other_username)}</a> 的留言板
+       </h1>
         <a href="/matches" class="text-sm text-indigo-600 hover:underline">返回配对列表</a>
       </div>
 

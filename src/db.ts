@@ -489,3 +489,58 @@ export async function getLatestUsers(
   const result = await stmt.all<DiscoverUser>();
   return result.results || [];
 }
+
+// ============================================
+// 获取他人公开资料与配对关系检查
+// ============================================
+
+export interface PublicProfile {
+  id: number;
+  username: string;
+  nickname: string | null;
+  gender: string | null;
+  birthdate: string | null;
+  location: string | null;
+  bio: string | null;
+  interests: string | null;
+  avatar_url: string | null;
+  created_at: string;
+}
+
+// 根据用户名获取公开资料（不包含密码等敏感信息）
+export async function getPublicProfile(
+  request: Request,
+  targetUsername: string
+): Promise<PublicProfile | null> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  
+  const query = `
+    SELECT id, username, nickname, gender, birthdate, location, bio, interests, avatar_url, created_at
+    FROM users
+    WHERE username = ?1 AND is_active = 1
+  `;
+  const stmt = SITE_DB.prepare(query).bind(targetUsername);
+  return await stmt.first<PublicProfile>();
+}
+
+// 检查当前用户与目标用户是否已配对，如果配对返回 match_id
+export async function checkMatchStatus(
+  request: Request,
+  currentUsername: string,
+  targetUserId: number
+): Promise<number | null> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  
+  const query = `
+    SELECT m.id AS match_id
+    FROM matches m
+    WHERE (m.user_a = (SELECT id FROM users WHERE username = ?1) AND m.user_b = ?2)
+       OR (m.user_b = (SELECT id FROM users WHERE username = ?1) AND m.user_a = ?2)
+  `;
+  const stmt = SITE_DB.prepare(query).bind(currentUsername, targetUserId);
+  const result = await stmt.first<{ match_id: number }>();
+  return result ? result.match_id : null;
+}
+

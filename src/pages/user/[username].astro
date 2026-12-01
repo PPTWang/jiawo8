@@ -1,0 +1,119 @@
+---
+import Header from "../../components/Header.astro";
+import Layout from "../../layouts/Layout.astro";
+import { getPublicProfile, checkMatchStatus } from "../../db";
+import { maskSensitive } from "../../utils/filter";
+
+const currentUsername = Astro.locals.username;
+const targetUsername = Astro.params.username;
+
+if (!targetUsername) {
+  return Astro.redirect("/discover");
+}
+
+const profile = await getPublicProfile(Astro.request, targetUsername);
+
+// 如果用户不存在
+if (!profile) {
+  return Astro.redirect("/404");
+}
+
+const isMe = currentUsername === targetUsername;
+let matchId = null;
+
+// 如果已登录且不是看自己，检查是否配对
+if (currentUsername && !isMe) {
+  matchId = await checkMatchStatus(Astro.request, currentUsername, profile.id);
+}
+---
+
+<Layout title={`${profile.nickname || profile.username} 的主页`}>
+  <Header />
+  <main>
+    <div class="max-w-xl mx-auto bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      
+      <!-- 封面与头像区 -->
+      <div class="h-32 bg-indigo-500"></div>
+      <div class="px-6 sm:px-8 pb-8">
+        <div class="relative flex justify-between items-end -mt-12 mb-4">
+          <div class="w-24 h-24 bg-white rounded-full p-1 shadow-md">
+            <div class="w-full h-full bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-3xl font-bold overflow-hidden">
+              {profile.avatar_url ? (
+                <img src={profile.avatar_url} alt="avatar" class="w-full h-full object-cover" />
+              ) : (
+                (profile.nickname || profile.username).charAt(0).toUpperCase()
+              )}
+            </div>
+          </div>
+          
+          <!-- 操作按钮区 -->
+          <div class="mb-2">
+            {isMe ? (
+              <a href="/profile" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-200">编辑资料</a>
+            ) : matchId ? (
+              <a href={`/chat/${matchId}`} class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700">发消息</a>
+            ) : currentUsername ? (
+              <form method="POST" action="/api/discover">
+                <input type="hidden" name="target_user_id" value={profile.id} />
+                <input type="hidden" name="action" value="like" />
+                <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700">喜欢 TA</button>
+              </form>
+            ) : (
+              <a href="/login" class="bg-indigo-50 text-indigo-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-100">登录后互动</a>
+            )}
+          </div>
+        </div>
+
+        <!-- 基础信息 -->
+        <div>
+          <h1 class="text-2xl font-bold text-gray-900">{maskSensitive(profile.nickname || profile.username)}</h1>
+          <p class="text-gray-500 text-sm mt-1">@{profile.username}</p>
+          
+          <div class="flex flex-wrap gap-4 mt-4 text-sm text-gray-600">
+            {profile.gender && (
+              <span class="flex items-center gap-1">👤 {profile.gender === 'male' ? '男' : profile.gender === 'female' ? '女' : '其他'}</span>
+            )}
+            {profile.birthdate && (
+              <span class="flex items-center gap-1">🎂 {profile.birthdate}</span>
+            )}
+            {profile.location && (
+              <span class="flex items-center gap-1">📍 {maskSensitive(profile.location)}</span>
+            )}
+          </div>
+        </div>
+
+        <hr class="my-6 border-gray-100" />
+
+        <!-- 详细内容 -->
+        <div class="space-y-6">
+          <div>
+            <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-2">个人简介</h2>
+            {profile.bio ? (
+              <p class="text-gray-700 whitespace-pre-wrap">{maskSensitive(profile.bio)}</p>
+            ) : (
+              <p class="text-gray-400 italic">这个人很懒，什么都没写。</p>
+            )}
+          </div>
+
+          <div>
+            <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-2">兴趣爱好</h2>
+            {profile.interests ? (
+              <div class="flex flex-wrap gap-2">
+                {profile.interests.split(',').map(i => (
+                  <span class="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-sm">{maskSensitive(i.trim())}</span>
+                ))}
+              </div>
+            ) : (
+              <p class="text-gray-400 italic">还没有填写兴趣爱好。</p>
+            )}
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+</Layout>
+
+<style>
+  main { margin: auto; padding: 2rem 1rem; max-width: 60ch; }
+</style>

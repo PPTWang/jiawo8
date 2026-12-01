@@ -34,7 +34,11 @@ if (username) {
 
           {user ? (
             <div class="max-w-md mx-auto bg-white rounded-lg shadow-md p-6 border border-gray-100">
-              <h2 class="text-2xl font-semibold mb-1">{maskSensitive(user.nickname || user.username)}</h2>
+              <h2 class="text-2xl font-semibold mb-1">
+                 <a href={`/user/${user.username}`} class="hover:underline hover:text-indigo-600 transition-colors">
+                 {maskSensitive(user.nickname || user.username)}
+                </a>
+              </h2>
               
               <div class="text-sm text-gray-600 mb-6 space-y-2">
                 {user.location && <p>📍 {maskSensitive(user.location)}</p>}

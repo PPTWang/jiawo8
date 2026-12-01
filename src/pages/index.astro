@@ -72,7 +72,11 @@ const latestUsers = await getLatestUsers(Astro.request, username);
                   (u.nickname || u.username).charAt(0).toUpperCase()
                 )}
               </div>
-              <h3>{maskSensitive(u.nickname || u.username)}</h3>
+              <h3>
+                  <a href={`/user/${u.username}`} class="hover:underline hover:text-indigo-600">
+                  {maskSensitive(u.nickname || u.username)}
+                 </a>
+              </h3>
               {u.location && <p class="loc">📍 {maskSensitive(u.location)}</p>}
               {u.bio && <p class="bio">{maskSensitive(u.bio)}</p>}
               
