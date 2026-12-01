@@ -47,23 +47,38 @@ export const post: APIRoute = async ({ request, locals }) => {
   // 3. AI 审核：使用 resnet-50 进行图像分类
   try {
     const arrayBuffer = await file.arrayBuffer();
-    const aiResponse = await AI.run("@cf/microsoft/resnet-50", {
-      image: [...new Uint8Array(arrayBuffer)]
-    });
+    const imageArray = Array.from(new Uint8Array(arrayBuffer));
 
-    // resnet-50 返回预测标签，如果你发现有不当标签，可以直接拒绝
-    // 这里假设如果模型输出的最高置信度标签是违禁词，则拒绝
-    const blockedLabels = ["bikini", "brassiere", "cleavage"]; 
+    console.log("调用 AI 审核，图片字节数:", imageArray.length);
+
+    const aiResponse = await AI.run("@cf/microsoft/resnet-50", {
+      image: imageArray
+    }) as { label: string; score: number }[];
+
+    // 根据实际需求调整屏蔽的关键词（这些是 resnet-50 中常见的敏感标签）
+    const blockedLabels = ["bikini", "brassiere", "cleavage", "negligee", "maillot", "swimming trunks"];
+    
     if (aiResponse && aiResponse.length > 0) {
-      const topPrediction = aiResponse[0]; 
-      if (blockedLabels.includes(topPrediction.label.toLowerCase())) {
-        return new Response(JSON.stringify({ error: "图片包含不适当内容，请更换后重试" }), { status: 400 });
+      for (const pred of aiResponse) {
+        // 如果命中屏蔽词，且置信度超过 70%，则直接拦截
+        if (blockedLabels.includes(pred.label.toLowerCase()) && pred.score > 0.7) {
+          console.warn("AI 拦截到疑似违规图片:", pred.label, pred.score);
+          return new Response(JSON.stringify({ 
+            error: "图片包含不适当内容，请更换后重试" 
+          }), { status: 400 });
+        }
       }
     }
-  } catch (aiError) {
-    console.error("AI审核失败:", aiError);
-    // 如果 AI 审核超时或失败，出于安全考虑，建议先拒绝并提示用户重试
-    return new Response(JSON.stringify({ error: "图片审核服务异常，请稍后再试" }), { status: 500 });
+  } catch (aiError: any) {
+    // 这里输出了详细的错误信息，方便你在 Cloudflare 后台或本地终端排查
+    console.error("AI审核失败 - 错误信息:", aiError.message);
+    console.error("AI审核失败 - 错误堆栈:", aiError.stack);
+    if (aiError.cause) {
+      console.error("AI审核失败 - 根本原因:", aiError.cause);
+    }
+    return new Response(JSON.stringify({ 
+      error: "图片审核服务异常，请稍后再试" 
+    }), { status: 500 });
   }
 
   // 4. 写入 R2 并更新数据库

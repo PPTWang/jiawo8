@@ -19,3 +19,6 @@ database_id = "23a9f105-5127-4e52-87f4-4b4237a9040e"
 [[r2_buckets]]
 binding = "AVATAR_BUCKET"
 bucket_name = "jiawo8-avatars"
+
+[ai]
+binding = "AI"
