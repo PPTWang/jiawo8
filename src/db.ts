@@ -558,7 +558,7 @@ export async function getFeaturedMessages(request: Request): Promise<FeaturedMes
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
   const query = `
-    SELECT id, nickname, message, time_created 
+    SELECT message_id as id, nickname, message, time_created 
     FROM messages 
     WHERE is_featured = 1 
     ORDER BY time_created DESC 
@@ -566,4 +566,22 @@ export async function getFeaturedMessages(request: Request): Promise<FeaturedMes
   `;
   const result = await SITE_DB.prepare(query).all<FeaturedMessage>();
   return result.results || [];
+}
+
+// ============================================
+// 管理员统计数据
+// ============================================
+export async function getAdminStats(request: Request) {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+
+  const usersCount = await SITE_DB.prepare("SELECT COUNT(*) as count FROM users").first<{ count: number }>();
+  const matchesCount = await SITE_DB.prepare("SELECT COUNT(*) as count FROM matches").first<{ count: number }>();
+  const messagesCount = await SITE_DB.prepare("SELECT COUNT(*) as count FROM messages").first<{ count: number }>();
+
+  return {
+    users: usersCount?.count || 0,
+    matches: matchesCount?.count || 0,
+    messages: messagesCount?.count || 0,
+  };
 }
