@@ -1,0 +1,43 @@
+---
+import Header from "../components/Header.astro";
+import Layout from "../layouts/Layout.astro";
+
+const params = new URL(Astro.request.url).searchParams;
+const isSuccess = params.get("success") === "1";
+---
+
+<Layout title="重发验证邮件">
+  <Header />
+  <main class="max-w-md mx-auto mt-10 p-6 bg-white rounded-lg shadow border border-gray-100">
+    <h1 class="text-2xl font-bold mb-4 text-center">重发验证邮件</h1>
+    
+    {isSuccess ? (
+      <div class="text-center space-y-4">
+        <div class="text-green-700 bg-green-50 border border-green-200 p-4 rounded text-sm">
+          操作已受理。<br/><br/>
+          如果该邮箱在我们的系统中且尚未激活，验证邮件已发送。<br/>
+          请前往收件箱（包括垃圾邮件）查收。
+        </div>
+        <a href="/login" class="inline-block bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700">返回登录</a>
+      </div>
+    ) : (
+      <div>
+        <p class="text-sm text-gray-600 mb-6 text-center">
+          请输入您注册时使用的邮箱，我们将为您重新发送确认链接。
+        </p>
+        
+        <form method="POST" action="/api/resend-verification" class="space-y-4">
+          <div>
+            <label class="block font-medium mb-1 text-gray-700">注册邮箱</label>
+            <input type="email" name="email" required placeholder="example@mail.com" class="w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded hover:bg-indigo-700 transition-colors">发送验证邮件</button>
+        </form>
+        
+        <p class="mt-6 text-center text-sm text-gray-600">
+          想起密码了？ <a href="/login" class="text-indigo-600 hover:underline font-medium">返回登录</a>
+        </p>
+      </div>
+    )}
+  </main>
+</Layout>
