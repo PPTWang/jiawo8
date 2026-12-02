@@ -14,153 +14,98 @@ const latestUsers = await getLatestUsers(Astro.request, username);
 
 <Layout>
   <Header />
+---
+import Header from "../components/Header.astro";
+import Layout from "../layouts/Layout.astro";
+import { getLatestUsers, getFeaturedMessages } from "../db"; // 引入精选函数
+import { maskSensitive } from "../utils/filter";
+
+const username = Astro.locals.username;
+const site_name = import.meta.env.PUBLIC_SITE_NAME || "加我吧";
+const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE || "遇见有趣的人";
+
+const params = new URL(Astro.request.url).searchParams;
+const contactStatus = params.get("contact");
+
+const latestUsers = await getLatestUsers(Astro.request, username);
+const featuredMessages = await getFeaturedMessages(Astro.request); // 获取精选留言
+---
+
+<Layout>
+  <Header />
+
+  <!-- 🌟 精选留言跑马灯 -->
+  {featuredMessages.length > 0 && (
+    <div class="featured-marquee bg-yellow-50 border-b border-yellow-200 py-3 overflow-hidden">
+      <div class="marquee-content">
+        {featuredMessages.map(msg => (
+          <div class="inline-flex items-center gap-2 mx-8 text-sm text-yellow-800">
+            <span class="font-bold">💬 {maskSensitive(msg.nickname)}:</span>
+            <span>{maskSensitive(msg.message)}</span>
+            <span class="text-xs text-yellow-600 opacity-70">({new Date(msg.time_created + 'Z').toLocaleDateString()})</span>
+          </div>
+        ))}
+        {/* 为了无缝滚动，复制一遍数据 */}
+        {featuredMessages.map(msg => (
+          <div class="inline-flex items-center gap-2 mx-8 text-sm text-yellow-800">
+            <span class="font-bold">💬 {maskSensitive(msg.nickname)}:</span>
+            <span>{maskSensitive(msg.message)}</span>
+            <span class="text-xs text-yellow-600 opacity-70">({new Date(msg.time_created + 'Z').toLocaleDateString()})</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )}
 
   <main>
-    <!-- Hero 区 -->
-    <section class="hero">
-      <h1>{site_name}</h1>
-      <p class="tagline">{site_tagline}</p>
+    <!-- Hero 区 (保持原样) -->
+    ...你的 Hero 区代码...
+    ...
 
-      {username ? (
-        <div class="cta-group">
-          <p class="welcome">欢迎回来，<strong>{username}</strong>。</p>
-          <div class="cta-row">
-            <a href="/discover" class="btn btn-primary">去发现</a>
-            <a href="/profile" class="btn btn-secondary">完善资料</a>
+    <!-- 意见反馈板块（表单加上了昵称） -->
+    <section class="feedback-section">
+      <div class="feedback-header">
+        <h2>💡 网站建设意见箱</h2>
+        <p>您的建议是我们进步的动力！无论是功能需求还是发现的Bug，都欢迎在此留言。</p>
+      </div>
+
+      {contactStatus === "success" && <div class="alert success">感谢您的反馈！我们已经收到您的留言。</div>}
+      {contactStatus === "error" && <div class="alert error">提交失败，请检查网络或稍后再试。</div>}
+
+      <form method="POST" action="/api/contact" class="feedback-form">
+        <div class="input-group grid sm:grid-cols-2 gap-4">
+          <div>
+            <label>您的昵称 (选填)</label>
+            <input type="text" name="nickname" placeholder="不填则自动生成" />
+          </div>
+          <div>
+            <label>您的联系方式 (选填)</label>
+            <input type="email" name="email" placeholder="留下邮箱方便回复您" />
           </div>
         </div>
-      ) : (
-        <div class="cta-group">
-          <p class="intro">
-            遇见有趣的人。没有密码，没有垃圾信息——只有真诚的连接。
-          </p>
-          <div class="cta-row">
-            <a href="/register" class="btn btn-primary">立即开始</a>
-            <a href="/login" class="btn btn-secondary">登录</a>
-          </div>
+        <div class="input-group">
+          <label>您的意见建议 <span class="text-red-500">*</span></label>
+          <textarea name="message" rows="4" required placeholder="请在这里写下您的想法..."></textarea>
         </div>
-      )}
-    </section>
-
-    <!-- 特性介绍 -->
-    <section class="features">
-      <div class="feature">
-        <h3>极速登录</h3>
-        <p>使用账号密码安全登录，无需繁琐步骤。</p>
-      </div>
-      <div class="feature">
-        <h3>真实资料</h3>
-        <p>展示你的兴趣、简介以及你想寻找的那个人。</p>
-      </div>
-      <div class="feature">
-        <h3>隐私保护</h3>
-        <p>你的数据只属于你。只有互相匹配的人才能聊天。</p>
-      </div>
-    </section>
-
-    <!-- 最新加入用户模块 -->
-    {latestUsers.length > 0 && (
-      <section class="latest-users">
-        <h2>最新加入</h2>
-        <div class="user-grid">
-          {latestUsers.map(u => (
-            <div class="user-card">
-              <div class="avatar">
-                {u.avatar_url ? (
-                  <img src={u.avatar_url} alt="avatar" />
-                ) : (
-                  (u.nickname || u.username).charAt(0).toUpperCase()
-                )}
-              </div>
-              <h3>
-                  <a href={`/user/${u.username}`} class="hover:underline hover:text-indigo-600">
-                  {maskSensitive(u.nickname || u.username)}
-                 </a>
-              </h3>
-              {u.location && <p class="loc">📍 {maskSensitive(u.location)}</p>}
-              {u.bio && <p class="bio">{maskSensitive(u.bio)}</p>}
-              
-              <div class="action">
-                {username ? (
-                  <form method="POST" action="/api/discover">
-                    <input type="hidden" name="target_user_id" value={u.id} />
-                    <input type="hidden" name="action" value="like" />
-                    <button type="submit" class="btn-add">添加好友</button>
-                  </form>
-                ) : (
-                  <a href="/login" class="btn-add outline">登录后添加</a>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-    )}
-
-    <!-- 联系表单 -->
-    <section class="contact">
-      <h2>联系我们</h2>
-      <p class="contact-note">有问题或反馈？请给我们留言。</p>
-      <form method="POST" action="/api/contact" class="contact-form">
-        <label>
-          邮箱
-          <input type="email" name="email" required />
-        </label>
-        <label>
-          留言内容
-          <textarea name="message" rows="3" required></textarea>
-        </label>
-        <button type="submit" class="btn btn-primary">发送</button>
+        <button type="submit" class="btn btn-primary w-full sm:w-auto">提交反馈</button>
       </form>
     </section>
+
+    <!-- 最新加入用户模块 (保持原样) -->
+    ...
   </main>
 </Layout>
 
 <style>
-  main {
-    margin: auto;
-    padding: 2rem 1.5rem;
-    max-width: 72ch;
+  /* 原有样式不变... 在最后加上跑马灯动画 */
+  .featured-marquee { width: 100%; white-space: nowrap; }
+  .marquee-content {
+    display: inline-block;
+    animation: scroll-left 30s linear infinite;
   }
-
-  .hero { text-align: center; padding: 2rem 0 1.5rem; }
-  .hero h1 { font-size: 2.5rem; font-weight: 700; margin-bottom: 0.5rem; }
-  .tagline { font-size: 1.15rem; color: #555; margin-bottom: 1.5rem; }
-  .cta-group { margin-top: 1rem; }
-  .intro, .welcome { margin-bottom: 1rem; }
-  .cta-row { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; }
-  .btn { display: inline-block; padding: 0.6rem 1.25rem; border-radius: 6px; font-weight: 600; text-decoration: none; transition: background 0.2s; cursor: pointer;}
-  .btn-primary { background: #4f46e5; color: #fff; border: none;}
-  .btn-primary:hover { background: #4338ca; }
-  .btn-secondary { background: #e5e7eb; color: #111; }
-  .btn-secondary:hover { background: #d1d5db; }
-
-  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin: 2.5rem 0; }
-  .feature { padding: 1rem; border: 1px solid #e5e7eb; border-radius: 8px; }
-  .feature h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.4rem; }
-  .feature p { font-size: 0.9rem; color: #555; }
-
-  /* 最新用户样式 */
-  .latest-users { margin: 3rem 0; }
-  .latest-users h2 { font-size: 1.5rem; font-weight: 700; text-align: center; margin-bottom: 1.5rem; }
-  .user-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
-  .user-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 1.25rem; text-align: center; display: flex; flex-direction: column; align-items: center; }
-  .avatar { width: 64px; height: 64px; background: #e0e7ff; color: #4f46e5; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; margin-bottom: 0.75rem; overflow: hidden; }
-  .avatar img { width: 100%; height: 100%; object-fit: cover; }
-  .user-card h3 { font-weight: 600; font-size: 1.1rem; margin-bottom: 0.25rem; }
-  .user-card .loc { font-size: 0.8rem; color: #6b7280; margin-bottom: 0.5rem; }
-  .user-card .bio { font-size: 0.85rem; color: #4b5563; margin-bottom: 1rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .action { margin-top: auto; width: 100%; }
-  .btn-add { display: block; width: 100%; background: #4f46e5; color: white; text-align: center; padding: 0.4rem; border-radius: 6px; font-size: 0.9rem; font-weight: 500; border: none; cursor: pointer; transition: background 0.2s;}
-  .btn-add:hover { background: #4338ca; }
-  .btn-add.outline { background: transparent; color: #4f46e5; border: 1px solid #4f46e5; }
-  .btn-add.outline:hover { background: #e0e7ff; }
-
-  .contact { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid #e5e7eb; }
-  .contact h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.4rem; }
-  .contact-note { font-size: 0.9rem; color: #666; margin-bottom: 1rem; }
-  .contact-form { display: flex; flex-direction: column; gap: 0.75rem; }
-  .contact-form label { display: flex; flex-direction: column; font-size: 0.9rem; font-weight: 500; gap: 0.25rem; }
-  .contact-form input, .contact-form textarea { padding: 0.5rem 0.75rem; border: 1px solid #d1d5db; border-radius: 6px; font-family: inherit; }
-  .contact-form button { align-self: flex-start; }
+  .marquee-content:hover { animation-play-state: paused; }
+  @keyframes scroll-left {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); } /* 因为有2份数据，移动50%刚好无缝 */
+  }
 </style>

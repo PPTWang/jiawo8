@@ -544,3 +544,26 @@ export async function checkMatchStatus(
   return result ? result.match_id : null;
 }
 
+// ============================================
+// 获取精选留言
+// ============================================
+export interface FeaturedMessage {
+  id: number;
+  nickname: string;
+  message: string;
+  time_created: string;
+}
+
+export async function getFeaturedMessages(request: Request): Promise<FeaturedMessage[]> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const query = `
+    SELECT id, nickname, message, time_created 
+    FROM messages 
+    WHERE is_featured = 1 
+    ORDER BY time_created DESC 
+    LIMIT 20
+  `;
+  const result = await SITE_DB.prepare(query).all<FeaturedMessage>();
+  return result.results || [];
+}

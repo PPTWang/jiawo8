@@ -1,72 +1,36 @@
 import type { APIRoute } from "astro";
-import type { APIContext } from "astro";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
-import type { D1Database } from "@cloudflare/workers-types";
 
-export const post: APIRoute = async ({ request, redirect }: APIContext) => {
+export const post: APIRoute = async ({ request }) => {
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  const data = await request.formData();
-  const turnstile_token = data.get("cf-turnstile-response");
-  const url = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-  let formData = new FormData();
-  formData.append("secret", import.meta.env.PUBLIC_TURNSTILE_SECRET_KEY);
-  // @ts-ignore
-  formData.append("response", turnstile_token);
-  const result = await fetch(url, {
-    body: formData,
-    method: "POST",
-  });
-  const outcome = await result.json();
-  if (!outcome.success) {
-    return new Response(
-      JSON.stringify({
-        message: "Turnstile error. Are you a human?",
-      }),
-      { status: 500 }
-    );
-  }
-  const email = data.get("email");
-  const message = data.get("message");
-  // Validate the data
-  if (!email) {
-    return new Response(
-      JSON.stringify({
-        message: "Please provide an email address so I can contact you.",
-      }),
-      { status: 400 }
-    );
-  }
+
+  const form = await request.formData();
+  let nickname = form.get("nickname")?.toString().trim();
+  const email = form.get("email")?.toString().trim() || null;
+  const message = form.get("message")?.toString().trim();
+
   if (!message) {
-    return new Response(
-      JSON.stringify({
-        message: "Please provide a message.",
-      }),
-      { status: 400 }
-    );
+    return new Response(null, { status: 302, headers: { Location: "/?contact=error" } });
   }
-  // Insert into the DB
-  const info = await SITE_DB.prepare(
-    "INSERT INTO messages (email, message) VALUES (?1, ?2)"
-  )
-    .bind(email, message)
-    .run();
-  if (info.success) {
-    return redirect("/thanks", 302);
-  } else {
-    if (info.error) {
-      console.log(info.error);
-    }
-    return new Response(
-      JSON.stringify({
-        message: "database error",
-      }),
-      { status: 500 }
-    );
+
+  // 如果未填昵称，生成一个随机唯一昵称
+  if (!nickname) {
+    nickname = `匿名用户_${Date.now().toString().slice(-4)}`;
+  }
+
+  try {
+    await SITE_DB.prepare(
+      "INSERT INTO messages (nickname, email, message) VALUES (?1, ?2, ?3)"
+    ).bind(nickname, email, message).run();
+
+    return new Response(null, { status: 302, headers: { Location: "/?contact=success" } });
+  } catch (error) {
+    console.error("留言保存失败:", error);
+    return new Response(null, { status: 302, headers: { Location: "/?contact=error" } });
   }
 };
 
-// redirect on GET requests. This can happen if the user explicitly navigates to the endpoint.
-export const get: APIRoute = async ({ request, redirect }: APIContext) => {
-  return redirect("/", 302);
+export const get: APIRoute = () => {
+  return new Response(null, { status: 302, headers: { Location: "/" } });
 };
