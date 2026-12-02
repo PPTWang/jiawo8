@@ -2,13 +2,15 @@
 import Header from "../components/Header.astro";
 import Layout from "../layouts/Layout.astro";
 
-// 使用 Astro.url 解析参数，兼容性最强
-const errorCode = Astro.url.searchParams.get("error");
-const registered = Astro.url.searchParams.get("registered");
+const params = new URL(Astro.request.url).searchParams;
+const errorCode = params.get("error");
+const registered = params.get("registered");
 
 let errorMsg = "";
 if (errorCode === "missing") errorMsg = "请填写用户名和密码。";
 if (errorCode === "wrong") errorMsg = "用户名或密码错误，请重试。";
+// 新增这一行：处理未验证邮箱的情况
+if (errorCode === "unverified") errorMsg = "您的邮箱尚未验证，请先前往邮箱点击确认链接。";
 ---
 
 <Layout title="登录">

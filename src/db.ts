@@ -159,18 +159,6 @@ export async function createUser(
   return result.id;
 }
 
-// 替换：根据用户名获取用户（用于登录验证）
-export async function getUserByUsername(
-  request: Request,
-  username: string
-): Promise<{ id: number; username: string; password_hash: string | null } | null> {
-  const runtime = getRuntime(request);
-  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  const query = `SELECT id, username, password_hash FROM users WHERE username = ?1`;
-  const stmt = SITE_DB.prepare(query).bind(username);
-  return await stmt.first();
-}
-
 // 替换：创建会话（改为直接传入 userId，而不是通过 cred_id 查询）
 export async function createSession(
   request: Request,
@@ -584,4 +572,47 @@ export async function getAdminStats(request: Request) {
     matches: matchesCount?.count || 0,
     messages: messagesCount?.count || 0,
   };
+}
+
+// 设置验证令牌
+export async function setVerificationToken(
+  request: Request,
+  userId: number,
+  token: string
+): Promise<void> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  await SITE_DB.prepare(
+    "UPDATE users SET verification_token = ?1, token_expires_at = DATETIME('now', '+24 hours') WHERE id = ?2"
+  ).bind(token, userId).run();
+}
+
+// 通过令牌验证邮箱
+export async function verifyEmailByToken(
+  request: Request,
+  token: string
+): Promise<boolean> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const user = await SITE_DB.prepare(
+    "SELECT id FROM users WHERE verification_token = ?1 AND token_expires_at > DATETIME('now')"
+  ).bind(token).first<{ id: number }>();
+
+  if (!user) return false;
+
+  await SITE_DB.prepare(
+    "UPDATE users SET email_verified = 1, is_active = 1, verification_token = NULL WHERE id = ?1"
+  ).bind(user.id).run();
+  return true;
+}
+
+// 修改 getUserByUsername，使其在验证前也能查到（供登录判断）
+export async function getUserByUsername(
+  request: Request,
+  username: string
+): Promise<{ id: number; username: string; password_hash: string | null; email_verified: number } | null> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const query = `SELECT id, username, password_hash, email_verified FROM users WHERE username = ?1`;
+  return await SITE_DB.prepare(query).bind(username).first();
 }
