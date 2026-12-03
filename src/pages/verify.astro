@@ -1,0 +1,37 @@
+---
+import Layout from "../layouts/Layout.astro";
+
+const token = Astro.url.searchParams.get("token");
+---
+
+<Layout title="邮箱验证">
+  <div class="max-w-md mx-auto mt-20 p-6 bg-white rounded-lg shadow">
+    {token ? (
+      <div id="verify-container" class="text-center">
+        <p class="text-lg mb-4">正在验证您的邮箱，请稍候...</p>
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
+      </div>
+    ) : (
+      <div class="text-center text-red-600">
+        <p>无效的验证链接，缺少必要的 Token 参数。</p>
+        <a href="/login" class="text-indigo-600 underline mt-4 inline-block">返回登录</a>
+      </div>
+    )}
+  </div>
+</Layout>
+
+<script define:vars={{ token }}>
+  if (token) {
+    fetch(`/api/verify?token=${token}`)
+      .then(res => {
+        // 因为我们之前的 API 是重定向，这里直接跟随重定向即可
+        window.location.href = res.url;
+      })
+      .catch(() => {
+        const container = document.getElementById('verify-container');
+        if (container) {
+          container.innerHTML = '<p class="text-red-600">验证请求失败，请稍后重试。</p><a href="/login" class="text-indigo-600 underline mt-4 inline-block">返回登录</a>';
+        }
+      });
+  }
+</script>
