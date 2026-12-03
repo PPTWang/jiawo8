@@ -276,7 +276,8 @@ export async function getDiscoverableUser(
         SELECT l.target_user_id FROM likes l
         WHERE l.user_id = (SELECT id FROM users WHERE username = ?1)
       )
-      AND u.is_active = 1
+      AND u.is_active = 1 
+      AND u.email_verified = 1
     ORDER BY RANDOM()
     LIMIT 1;
   `;
@@ -465,11 +466,12 @@ export async function getLatestUsers(
   let query = `
     SELECT id, username, nickname, bio, interests, location, birthdate, avatar_url
     FROM users
-    WHERE is_active = 1
+    WHERE is_active = 1 AND email_verified = 1
   `;
   
   let stmt;
   if (currentUsername) {
+    // 排除自己，只取最新的 6 个
     query += ` AND username != ?1 ORDER BY created_at DESC LIMIT 6`;
     stmt = SITE_DB.prepare(query).bind(currentUsername);
   } else {
