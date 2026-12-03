@@ -18,7 +18,7 @@ const upload = params.get("upload") === "success";
       username && profile ? (
         <div>
           <h1 class="text-2xl font-bold mb-4">我的资料</h1>
-
+          <a href="/change-password" class="text-sm bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-1.5 rounded transition-colors inline-block mb-4">修改密码 &rarr;</a>
           {updated && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">资料已保存。</p>}
           {upload && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">头像上传成功！</p>}
 

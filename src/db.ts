@@ -647,3 +647,34 @@ export async function updateVerificationSentTime(
   ).bind(userId).run();
 }
 
+// ============================================
+// 密码重置与修改逻辑
+// ============================================
+
+// 设置重置密码的 Token
+export async function setResetToken(request: Request, email: string, token: string): Promise<void> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  await SITE_DB.prepare(
+    "UPDATE users SET reset_token = ?1, reset_expires_at = DATETIME('now', '+1 hour') WHERE email = ?2"
+  ).bind(token, email).run();
+}
+
+// 通过 Token 查找用户
+export async function getUserByResetToken(request: Request, token: string): Promise<{ id: number } | null> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  return await SITE_DB.prepare(
+    "SELECT id FROM users WHERE reset_token = ?1 AND reset_expires_at > DATETIME('now')"
+  ).bind(token).first<{ id: number }>();
+}
+
+// 更新用户密码（并清空 Token 和可能存在的锁定状态）
+export async function updateUserPassword(request: Request, userId: number, newHash: string): Promise<void> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  await SITE_DB.prepare(
+    "UPDATE users SET password_hash = ?1, reset_token = NULL WHERE id = ?2"
+  ).bind(newHash, userId).run();
+}
+
