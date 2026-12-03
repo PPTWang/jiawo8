@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { hashPassword } from "../../utils/auth";
-import { createUser, getUserByUsername, setVerificationToken } from "../../db";
+import { createUser, getUserByUsername, getUserByEmail, setVerificationToken } from "../../db"; // 引入 getUserByEmail
 import { sendMail } from "../../utils/mailer";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
 
@@ -19,32 +19,43 @@ export const post: APIRoute = async ({ request }) => {
     return new Response(null, { status: 302, headers: { Location: "/register?error=invalid" } });
   }
 
-  const existing = await getUserByUsername(request, username);
-  if (existing) {
+  // 1. 检查用户名是否已存在
+  const existingUser = await getUserByUsername(request, username);
+  if (existingUser) {
     return new Response(null, { status: 302, headers: { Location: "/register?error=taken" } });
   }
 
+  // 2. 检查邮箱是否已存在
+  const existingEmail = await getUserByEmail(request, email);
+  if (existingEmail) {
+    if (existingEmail.email_verified === 1) {
+      // 邮箱已注册且已激活
+      return new Response(null, { status: 302, headers: { Location: `/register?error=email_taken` } });
+    } else {
+      // 邮箱已注册但未激活，把邮箱带到 URL 里，方便前端提供重发链接
+      return new Response(null, { status: 302, headers: { Location: `/register?error=email_unverified&email=${encodeURIComponent(email)}` } });
+    }
+  }
+
+  // 3. 创建用户
   const hash = await hashPassword(password);
-  // 创建用户（记得确保你本地的 createUser 函数已经改好了接收 email 参数）
   const userId = await createUser(request, username, hash, email); 
 
-  // 生成并保存验证令牌
+  // 4. 生成并保存验证令牌
   const token = crypto.randomUUID();
   await setVerificationToken(request, userId, token);
 
-  // 发送验证邮件
+  // 5. 发送验证邮件
   const verifyUrl = `https://${domain}/verify?token=${token}`;
   try {
     await sendMail(resendApiKey!, {
       to: email,
-      from: "noreply@mail.jiawo8.com", // 【核心修复】明确指定已通过验证的子域名
+      from: "noreply@mail.jiawo8.com", 
       subject: "请验证您的邮箱 - 加我吧",
       html: `<p>您好 ${username}，</p><p>请点击下方链接完成注册：</p><p><a href="${verifyUrl}">${verifyUrl}</a></p><p>链接 24 小时内有效。</p>`,
     });
   } catch (err: any) {
     console.error("发送验证邮件失败:", err);
-    
-    // 临时调试：如果发信失败，在注册页面显示具体的错误原因
     const errorMsg = err.message || "unknown_error";
     return new Response(null, { 
       status: 302, 
