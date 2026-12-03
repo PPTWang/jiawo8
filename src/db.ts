@@ -147,13 +147,16 @@ export async function getFeaturedPosts(request: Request): Promise<any[]> {
 export async function createUser(
   request: Request,
   username: string,
-  passwordHash: string
+  passwordHash: string,
+  email: string | null = null // 增加 email 参数
 ): Promise<number> {
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  
+  // 修改 SQL 语句，插入 email，并默认未验证
   const result = await SITE_DB.prepare(
-    "INSERT INTO users (username, password_hash) VALUES (?1, ?2) RETURNING id"
-  ).bind(username, passwordHash).first<{ id: number }>();
+    "INSERT INTO users (username, password_hash, email, email_verified, is_active) VALUES (?1, ?2, ?3, 0, 0) RETURNING id"
+  ).bind(username, passwordHash, email).first<{ id: number }>();
   
   if (!result) throw new Error("Failed to create user");
   return result.id;
