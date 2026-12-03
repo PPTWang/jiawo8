@@ -634,20 +634,6 @@ export async function getUserByEmail(
 }
 
 // ============================================
-// 更新验证邮件的发送时间（用于限流）
-// ============================================
-export async function updateVerificationSentTime(
-  request: Request,
-  userId: number
-): Promise<void> {
-  const runtime = getRuntime(request);
-  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  await SITE_DB.prepare(
-    "UPDATE users SET last_verification_sent_at = CURRENT_TIMESTAMP WHERE id = ?1"
-  ).bind(userId).run();
-}
-
-// ============================================
 // 密码重置与修改逻辑
 // ============================================
 
@@ -682,24 +668,6 @@ export async function updateUserPassword(request: Request, userId: number, newHa
 // ============================================
 // 重置密码频控
 // ============================================
-export async function getUserForPasswordReset(
-  request: Request,
-  email: string
-): Promise<{ id: number; username: string; last_reset_sent_at: string | null } | null> {
-  const runtime = getRuntime(request);
-  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  const query = `SELECT id, username, last_reset_sent_at FROM users WHERE email = ?1`;
-  return await SITE_DB.prepare(query).bind(email).first();
-}
 
-export async function updateResetSentTime(
-  request: Request,
-  userId: number
-): Promise<void> {
-  const runtime = getRuntime(request);
-  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  await SITE_DB.prepare(
-    "UPDATE users SET last_reset_sent_at = CURRENT_TIMESTAMP WHERE id = ?1"
-  ).bind(userId).run();
-}
+
 
