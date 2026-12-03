@@ -5,12 +5,17 @@ import Layout from "../layouts/Layout.astro";
 const params = new URL(Astro.request.url).searchParams;
 const errorCode = params.get("error");
 const registered = params.get("registered");
+const verifyStatus = params.get("verify");
 
 let errorMsg = "";
 if (errorCode === "missing") errorMsg = "请填写用户名和密码。";
 if (errorCode === "wrong") errorMsg = "用户名或密码错误，请重试。";
-// 新增这一行：处理未验证邮箱的情况
 if (errorCode === "unverified") errorMsg = '您的邮箱尚未验证。请前往邮箱查收确认链接，或 <a href="/resend-verification" class="underline font-bold hover:text-red-800">重新发送</a>。';
+
+let verifyMsg = "";
+if (verifyStatus === "success") verifyMsg = "🎉 邮箱验证成功！请使用您的账号登录。";
+if (verifyStatus === "invalid") verifyMsg = "验证链接无效或已过期，请重新注册或重发验证邮件。";
+if (verifyStatus === "missing") verifyMsg = "缺少验证令牌，请检查邮件中的链接是否完整。";
 ---
 
 <Layout title="登录">
@@ -18,18 +23,21 @@ if (errorCode === "unverified") errorMsg = '您的邮箱尚未验证。请前往
   <main class="max-w-md mx-auto mt-10 p-6 bg-white rounded-lg shadow border border-gray-100">
     <h1 class="text-2xl font-bold mb-6 text-center">登录</h1>
     
-    {registered && (
-      <div class="text-green-700 bg-green-50 border border-green-200 p-3 rounded mb-4 text-sm font-medium">
-        注册成功！请前往邮箱确认，确认后账号才可以登录。
+    {verifyMsg && (
+      <div class={`border p-3 rounded mb-4 text-sm font-medium ${verifyStatus === 'success' ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700'}`}>
+        {verifyMsg}
       </div>
     )}
+
+    {registered && (
+      <div class="text-green-700 bg-green-50 border border-green-200 p-3 rounded mb-4 text-sm font-medium">
+        注册成功！请使用新账号登录。
+      </div>
+    )}
+    
     {errorMsg && (
       <div class="text-red-600 bg-red-50 border border-red-200 p-3 rounded mb-4 text-sm font-medium">
-        {errorMsg && (
-  <div class="text-red-600 bg-red-50 border border-red-200 p-3 rounded mb-4 text-sm font-medium">
-    <span set:html={errorMsg}></span>
-  </div>
-)}
+        <span set:html={errorMsg}></span>
       </div>
     )}
 

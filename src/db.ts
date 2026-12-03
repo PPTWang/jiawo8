@@ -597,6 +597,8 @@ export async function verifyEmailByToken(
 ): Promise<boolean> {
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  
+  // 使用 DATETIME('now') 确保与 token_expires_at 的存储格式和时区一致
   const user = await SITE_DB.prepare(
     "SELECT id FROM users WHERE verification_token = ?1 AND token_expires_at > DATETIME('now')"
   ).bind(token).first<{ id: number }>();

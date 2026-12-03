@@ -1,7 +1,21 @@
 ---
 import Layout from "../layouts/Layout.astro";
 
+import { verifyEmailByToken } from "../db";
+
 const token = Astro.url.searchParams.get("token");
+if (!token) {
+  return Astro.redirect("/login?verify=missing");
+}
+
+const success = await verifyEmailByToken(Astro.request, token);
+if (success) {
+  // 关键：带上 verify=success 参数重定向
+  return Astro.redirect("/login?verify=success");
+} else {
+  return Astro.redirect("/login?verify=invalid");
+}
+
 ---
 
 <Layout title="邮箱验证">

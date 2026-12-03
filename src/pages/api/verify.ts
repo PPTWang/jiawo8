@@ -6,13 +6,13 @@ export const get: APIRoute = async ({ request, redirect }) => {
   const token = url.searchParams.get("token");
 
   if (!token) {
-    return new Response(null, { status: 302, headers: { Location: "/login?verify=missing" } });
+    return redirect("/login?verify=missing", 302);
   }
 
   const success = await verifyEmailByToken(request, token);
   if (success) {
-    return new Response(null, { status: 302, headers: { Location: "/login?verify=success" } });
+    return redirect("/login?verify=success", 302);
   } else {
-    return new Response(null, { status: 302, headers: { Location: "/login?verify=invalid" } });
+    return redirect("/login?verify=invalid", 302);
   }
 };
