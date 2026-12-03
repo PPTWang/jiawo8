@@ -1,0 +1,105 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { getRuntime } from "@astrojs/cloudflare/runtime";
+import { sendMail } from "../../utils/mailer";
+
+const runtime = getRuntime(Astro.request);
+const env = runtime?.env as Record<string, string> | undefined;
+const adminPath = env?.PUBLIC_ADMIN_PATH || import.meta.env.PUBLIC_ADMIN_PATH || "admin-999";
+const site_owner = env?.PUBLIC_SITE_OWNER || import.meta.env.PUBLIC_SITE_OWNER;
+
+// 安全拦截：只有管理员能看
+if (Astro.locals.username !== site_owner) {
+  return Astro.redirect("/");
+}
+if (Astro.params.adminPath !== adminPath) {
+  return new Response("404 Not Found", { status: 404 });
+}
+
+// 默认测试的发件人（请确保与 Resend 后台验证的域名一致）
+const testFrom = "noreply@mail.jiawo8.com";
+
+let resultData = null;
+let errorMsg = null;
+let debugEnv = null;
+
+// 如果是 POST 请求（点击了发送按钮）
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const toEmail = form.get("email")?.toString();
+  
+  // 检查关键环境变量是否存在（打码显示）
+  debugEnv = {
+    hasApiKey: !!env?.RESEND_API_KEY,
+    apiKeyPrefix: env?.RESEND_API_KEY ? env.RESEND_API_KEY.substring(0, 3) + "..." : "未获取到",
+    fromAddress: testFrom
+  };
+
+  try {
+    // 直接调用发送逻辑并等待结果
+    const data = await sendMail(env!.RESEND_API_KEY!, {
+      to: toEmail!,
+      from: testFrom,
+      subject: "【测试】Jiawo8 邮件发送功能",
+      html: "<p>这是一封来自调试页面的测试邮件。</p>",
+    });
+    resultData = data;
+  } catch (err: any) {
+    // 捕获 Resend 抛出的详细错误
+    errorMsg = {
+      message: err.message,
+      stack: err.stack,
+      rawError: JSON.stringify(err, Object.getOwnPropertyNames(err), 2)
+    };
+  }
+}
+---
+
+<Layout title="邮件调试台">
+  <div class="max-w-3xl mx-auto mt-10 p-6 bg-white rounded-lg shadow border border-gray-200">
+    <div class="flex justify-between items-center mb-6">
+      <h1 class="text-2xl font-bold text-gray-800">📧 邮件发送测试台</h1>
+      <a href={`/${adminPath}`} class="text-indigo-600 hover:underline text-sm">返回控制台</a>
+    </div>
+
+    <div class="bg-yellow-50 text-yellow-800 p-3 rounded mb-6 text-sm">
+      <strong>注意：</strong>此页面用于实时排查 Resend 邮件发送问题。测试完成后请务必删除此文件，以免泄露配置信息。
+    </div>
+
+    <form method="POST" class="flex gap-2 mb-8">
+      <input 
+        type="email" 
+        name="email" 
+        required 
+        placeholder="输入接收测试邮件的邮箱" 
+        class="flex-1 border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+      />
+      <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700">
+        发送测试邮件
+      </button>
+    </form>
+
+    {debugEnv && (
+      <div class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200 text-sm font-mono">
+        <p><strong>当前环境检查：</strong></p>
+        <p>RESEND_API_KEY: {debugEnv.hasApiKey ? `✅ 已读取 (${debugEnv.apiKeyPrefix})` : "❌ 未读取到"}</p>
+        <p>from 地址: {debugEnv.fromAddress}</p>
+      </div>
+    )}
+
+    {resultData && (
+      <div class="p-4 bg-green-50 border border-green-200 rounded-lg">
+        <h3 class="font-bold text-green-800 mb-2">✅ 发送成功！</h3>
+        <pre class="text-sm bg-white p-3 rounded border border-green-100 overflow-x-auto">{JSON.stringify(resultData, null, 2)}</pre>
+      </div>
+    )}
+
+    {errorMsg && (
+      <div class="p-4 bg-red-50 border border-red-200 rounded-lg">
+        <h3 class="font-bold text-red-800 mb-2">❌ 发送失败（Resend 返回错误）</h3>
+        <p class="text-red-600 font-semibold mb-2">{errorMsg.message}</p>
+        <pre class="text-xs bg-white p-3 rounded border border-red-100 overflow-x-auto text-red-700">{errorMsg.rawError}</pre>
+      </div>
+    )}
+  </div>
+</Layout>
