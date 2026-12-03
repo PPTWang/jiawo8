@@ -4,7 +4,7 @@ import { createUser, getUserByUsername, setVerificationToken } from "../../db";
 import { sendMail } from "../../utils/mailer";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
 
-export const post: APIRoute = async ({ request, redirect }) => {
+export const post: APIRoute = async ({ request }) => {
   const runtime = getRuntime(request);
   const env = runtime?.env as Record<string, string> | undefined;
   const resendApiKey = env?.RESEND_API_KEY;
@@ -25,7 +25,7 @@ export const post: APIRoute = async ({ request, redirect }) => {
   }
 
   const hash = await hashPassword(password);
-  // createUser 需要同步修改，插入 email 和 email_verified=0
+  // 创建用户（记得确保你本地的 createUser 函数已经改好了接收 email 参数）
   const userId = await createUser(request, username, hash, email); 
 
   // 生成并保存验证令牌
@@ -37,12 +37,19 @@ export const post: APIRoute = async ({ request, redirect }) => {
   try {
     await sendMail(resendApiKey!, {
       to: email,
+      from: "noreply@mail.jiawo8.com", // 【核心修复】明确指定已通过验证的子域名
       subject: "请验证您的邮箱 - 加我吧",
       html: `<p>您好 ${username}，</p><p>请点击下方链接完成注册：</p><p><a href="${verifyUrl}">${verifyUrl}</a></p><p>链接 24 小时内有效。</p>`,
     });
-  } catch (err) {
+  } catch (err: any) {
     console.error("发送验证邮件失败:", err);
-    // 邮件发送失败不影响注册，用户可后续重新发送
+    
+    // 临时调试：如果发信失败，在注册页面显示具体的错误原因
+    const errorMsg = err.message || "unknown_error";
+    return new Response(null, { 
+      status: 302, 
+      headers: { Location: `/register?error=${encodeURIComponent(errorMsg)}` } 
+    });
   }
 
   return new Response(null, { status: 302, headers: { Location: "/login?registered=1&needVerify=1" } });
