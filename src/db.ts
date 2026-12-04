@@ -181,18 +181,13 @@ export async function createSession(
 // ============================================
 
 export interface UserProfile {
-  id: number;
-  username: string;
-  nickname: string | null;
-  gender: string | null;
-  birthdate: string | null;
-  location: string | null;
-  bio: string | null;
-  interests: string | null;
-  avatar_url: string | null;
-  is_active: number;
-  last_seen: string | null;
-  created_at: string | null;
+  // ... 前面的字段保持不变
+  privacy_nickname: number;
+  privacy_location: number;
+  privacy_bio: number;
+  privacy_interests: number;
+  privacy_avatar: number;
+  privacy_birthdate: number; // 新增
 }
 
 export async function getProfile(
@@ -202,10 +197,11 @@ export async function getProfile(
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
   const query = `
-    SELECT id, username, nickname, gender, birthdate, location,
-           bio, interests, avatar_url, is_active, last_seen, created_at
-    FROM users
-    WHERE username = ?1`;
+  SELECT id, username, nickname, gender, birthdate, location,
+         bio, interests, avatar_url, is_active, last_seen, created_at,
+         privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate
+  FROM users
+  WHERE username = ?1`;
   const stmt = SITE_DB.prepare(query).bind(username);
   const row = await stmt.first<UserProfile>();
   return row ?? null;
@@ -221,6 +217,12 @@ export async function updateProfile(
     location: string | null;
     bio: string | null;
     interests: string | null;
+    privacy_nickname: number;
+    privacy_location: number;
+    privacy_bio: number;
+    privacy_interests: number;
+    privacy_avatar: number;
+    privacy_birthdate: number; // 新增
   }
 ): Promise<void> {
   const runtime = getRuntime(request);
@@ -233,20 +235,23 @@ export async function updateProfile(
         location = ?4,
         bio = ?5,
         interests = ?6,
+        privacy_nickname = ?7,
+        privacy_location = ?8,
+        privacy_bio = ?9,
+        privacy_interests = ?10,
+        privacy_avatar = ?11,
+        privacy_birthdate = ?12,
         last_seen = DATETIME('now')
-    WHERE username = ?7`;
+    WHERE username = ?13`;
   await SITE_DB.prepare(query)
     .bind(
-      data.nickname,
-      data.gender,
-      data.birthdate,
-      data.location,
-      data.bio,
-      data.interests,
+      data.nickname, data.gender, data.birthdate, data.location, data.bio, data.interests,
+      data.privacy_nickname, data.privacy_location, data.privacy_bio, data.privacy_interests, data.privacy_avatar, data.privacy_birthdate,
       username
     )
     .run();
 }
+
 // ============================================
 // 发现与匹配逻辑
 // ============================================

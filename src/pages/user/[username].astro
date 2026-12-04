@@ -2,7 +2,7 @@
 import Header from "../../components/Header.astro";
 import Layout from "../../layouts/Layout.astro";
 import { getPublicProfile, checkMatchStatus } from "../../db";
-import { maskSensitive } from "../../utils/filter";
+import { processPrivacy } from "../../utils/privacy";
 
 const currentUsername = Astro.locals.username;
 const targetUsername = Astro.params.username;
@@ -11,9 +11,9 @@ if (!targetUsername) {
   return Astro.redirect("/discover");
 }
 
+// 1. 获取原始数据
 const profile = await getPublicProfile(Astro.request, targetUsername);
 
-// 如果用户不存在
 if (!profile) {
   return Astro.redirect("/404");
 }
@@ -21,13 +21,23 @@ if (!profile) {
 const isMe = currentUsername === targetUsername;
 let matchId = null;
 
-// 如果已登录且不是看自己，检查是否配对
+// 2. 检查是否配对
 if (currentUsername && !isMe) {
   matchId = await checkMatchStatus(Astro.request, currentUsername, profile.id);
 }
+
+// 3. 进行隐私脱敏处理
+// 因为 profile 里已经带了 privacy_ 字段，所以第二个参数直接传 profile 即可
+const displayProfile = processPrivacy(
+  profile, 
+  profile, 
+  currentUsername, 
+  profile.username, 
+  !!matchId 
+);
 ---
 
-<Layout title={`${profile.nickname || profile.username} 的主页`}>
+<Layout title={`${displayProfile.display_name} 的主页`}>
   <Header />
   <main>
     <div class="max-w-xl mx-auto bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
@@ -38,10 +48,10 @@ if (currentUsername && !isMe) {
         <div class="relative flex justify-between items-end -mt-12 mb-4">
           <div class="w-24 h-24 bg-white rounded-full p-1 shadow-md">
             <div class="w-full h-full bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-3xl font-bold overflow-hidden">
-              {profile.avatar_url ? (
-                <img src={profile.avatar_url} alt="avatar" class="w-full h-full object-cover" />
+              {displayProfile.avatar_url ? (
+                <img src={displayProfile.avatar_url} alt="avatar" class="w-full h-full object-cover" />
               ) : (
-                (profile.nickname || profile.username).charAt(0).toUpperCase()
+                displayProfile.display_name.charAt(0).toUpperCase()
               )}
             </div>
           </div>
@@ -66,18 +76,25 @@ if (currentUsername && !isMe) {
 
         <!-- 基础信息 -->
         <div>
-          <h1 class="text-2xl font-bold text-gray-900">{maskSensitive(profile.nickname || profile.username)}</h1>
+          <h1 class="text-2xl font-bold text-gray-900">{displayProfile.display_name}</h1>
           <p class="text-gray-500 text-sm mt-1">@{profile.username}</p>
           
           <div class="flex flex-wrap gap-4 mt-4 text-sm text-gray-600">
+            <!-- 性别强制公开，直接用 profile -->
             {profile.gender && (
               <span class="flex items-center gap-1">👤 {profile.gender === 'male' ? '男' : profile.gender === 'female' ? '女' : '其他'}</span>
             )}
-            {profile.birthdate && (
-              <span class="flex items-center gap-1">🎂 {profile.birthdate}</span>
-            )}
-            {profile.location && (
-              <span class="flex items-center gap-1">📍 {maskSensitive(profile.location)}</span>
+            
+            <!-- 生日特殊处理：显示完整或仅年份 -->
+            {displayProfile.birthdate ? (
+              <span class="flex items-center gap-1">🎂 {displayProfile.birthdate}</span>
+            ) : displayProfile.birth_year ? (
+              <span class="flex items-center gap-1">🎂 {displayProfile.birth_year}年</span>
+            ) : null}
+            
+            <!-- 所在地已脱敏 -->
+            {displayProfile.location && (
+              <span class="flex items-center gap-1">📍 {displayProfile.location}</span>
             )}
           </div>
         </div>
@@ -88,8 +105,9 @@ if (currentUsername && !isMe) {
         <div class="space-y-6">
           <div>
             <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-2">个人简介</h2>
-            {profile.bio ? (
-              <p class="text-gray-700 whitespace-pre-wrap">{maskSensitive(profile.bio)}</p>
+            <!-- 简介已脱敏 -->
+            {displayProfile.bio ? (
+              <p class="text-gray-700 whitespace-pre-wrap">{displayProfile.bio}</p>
             ) : (
               <p class="text-gray-400 italic">这个人很懒，什么都没写。</p>
             )}
@@ -97,10 +115,11 @@ if (currentUsername && !isMe) {
 
           <div>
             <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-2">兴趣爱好</h2>
-            {profile.interests ? (
+            <!-- 兴趣已脱敏 -->
+            {displayProfile.interests ? (
               <div class="flex flex-wrap gap-2">
-                {profile.interests.split(',').map(i => (
-                  <span class="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-sm">{maskSensitive(i.trim())}</span>
+                {displayProfile.interests.split(',').map((i: string) => (
+                  <span class="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-sm">{i.trim()}</span>
                 ))}
               </div>
             ) : (

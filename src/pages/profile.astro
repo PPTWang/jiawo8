@@ -5,10 +5,14 @@ import { getProfile } from "../db";
 
 const username = Astro.locals.username;
 const profile = username ? await getProfile(Astro.request, username) : null;
+const updated = Astro.url.searchParams.get("updated") === "1";
+const upload = Astro.url.searchParams.get("upload") === "success";
 
-const params = new URL(Astro.request.url).searchParams;
-const updated = params.get("updated") === "1";
-const upload = params.get("upload") === "success";
+const privacyOptions = [
+  { value: 0, label: "所有人可见" },
+  { value: 1, label: "仅自己可见" },
+  { value: 2, label: "仅配对好友可见" }
+];
 ---
 
 <Layout title="我的资料">
@@ -17,12 +21,14 @@ const upload = params.get("upload") === "success";
     {
       username && profile ? (
         <div>
-          <h1 class="text-2xl font-bold mb-4">我的资料</h1>
-          <a href="/change-password" class="text-sm bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-1.5 rounded transition-colors inline-block mb-4">修改密码 &rarr;</a>
+          <div class="flex justify-between items-center mb-4">
+            <h1 class="text-2xl font-bold">我的资料</h1>
+            <a href="/change-password" class="text-sm bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-1.5 rounded transition-colors">修改密码 &rarr;</a>
+          </div>
+
           {updated && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">资料已保存。</p>}
           {upload && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">头像上传成功！</p>}
 
-          <!-- 头像展示与上传区 -->
           <div class="mb-6 flex items-center gap-4 bg-gray-50 p-4 rounded-lg border border-gray-100">
             <div class="w-20 h-20 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 text-2xl font-bold overflow-hidden shadow-sm flex-shrink-0">
               {profile.avatar_url ? (
@@ -39,38 +45,78 @@ const upload = params.get("upload") === "success";
             </form>
           </div>
 
-          <!-- 资料表单 -->
-          <form method="POST" action="/api/profile" class="space-y-4">
-            <div>
-              <label class="block font-medium" for="nickname">昵称</label>
-              <input id="nickname" name="nickname" type="text" value={profile.nickname ?? ""} class="w-full border rounded px-3 py-2" />
+          <form method="POST" action="/api/profile" class="space-y-5">
+            <!-- 昵称 -->
+            <div class="bg-white p-4 rounded border">
+              <div class="flex justify-between">
+                <label class="block font-medium">昵称</label>
+                <select name="privacy_nickname" class="text-sm border rounded px-2 py-1">
+                  {privacyOptions.map(opt => <option value={opt.value} selected={profile.privacy_nickname === opt.value}>{opt.label}</option>)}
+                </select>
+              </div>
+              <input name="nickname" type="text" value={profile.nickname ?? ""} class="mt-2 w-full border rounded px-3 py-2" />
             </div>
-            <div>
-              <label class="block font-medium" for="gender">性别</label>
-              <select id="gender" name="gender" class="w-full border rounded px-3 py-2">
+
+            <!-- 性别 (强制公开) -->
+            <div class="bg-gray-50 p-4 rounded border border-gray-200">
+              <p class="text-xs text-gray-500 mb-2">性别为交友基础信息，强制所有人可见。</p>
+              <label class="block font-medium">性别</label>
+              <select name="gender" class="mt-1 w-full border rounded px-3 py-2">
                 <option value="">保密</option>
                 <option value="female" selected={profile.gender === "female"}>女</option>
                 <option value="male" selected={profile.gender === "male"}>男</option>
                 <option value="other" selected={profile.gender === "other"}>其他</option>
               </select>
             </div>
-            <div>
-              <label class="block font-medium" for="birthdate">出生日期</label>
-              <input id="birthdate" name="birthdate" type="date" value={profile.birthdate ?? ""} class="w-full border rounded px-3 py-2" />
+
+            <!-- 出生日期 (年份公开，月日可隐藏) -->
+            <div class="bg-white p-4 rounded border">
+              <div class="flex justify-between items-start">
+                <div>
+                  <label class="block font-medium">出生日期</label>
+                  <p class="text-xs text-gray-500 mt-1">年份将强制公开，月日根据右侧设置。</p>
+                </div>
+                <select name="privacy_birthdate" class="text-sm border rounded px-2 py-1">
+                  {privacyOptions.map(opt => <option value={opt.value} selected={profile.privacy_birthdate === opt.value}>{opt.label}</option>)}
+                </select>
+              </div>
+              <input name="birthdate" type="date" value={profile.birthdate ?? ""} class="mt-2 w-full border rounded px-3 py-2" />
             </div>
-            <div>
-              <label class="block font-medium" for="location">所在地</label>
-              <input id="location" name="location" type="text" value={profile.location ?? ""} class="w-full border rounded px-3 py-2" />
+
+            <!-- 所在地 -->
+            <div class="bg-white p-4 rounded border">
+              <div class="flex justify-between">
+                <label class="block font-medium">所在地</label>
+                <select name="privacy_location" class="text-sm border rounded px-2 py-1">
+                  {privacyOptions.map(opt => <option value={opt.value} selected={profile.privacy_location === opt.value}>{opt.label}</option>)}
+                </select>
+              </div>
+              <input name="location" type="text" value={profile.location ?? ""} class="mt-2 w-full border rounded px-3 py-2" />
             </div>
-            <div>
-              <label class="block font-medium" for="bio">个人简介</label>
-              <textarea id="bio" name="bio" rows="4" class="w-full border rounded px-3 py-2">{profile.bio ?? ""}</textarea>
+
+            <!-- 个人简介 -->
+            <div class="bg-white p-4 rounded border">
+              <div class="flex justify-between">
+                <label class="block font-medium">个人简介</label>
+                <select name="privacy_bio" class="text-sm border rounded px-2 py-1">
+                  {privacyOptions.map(opt => <option value={opt.value} selected={profile.privacy_bio === opt.value}>{opt.label}</option>)}
+                </select>
+              </div>
+              <textarea name="bio" rows="3" class="mt-2 w-full border rounded px-3 py-2">{profile.bio ?? ""}</textarea>
             </div>
-            <div>
-              <label class="block font-medium" for="interests">兴趣爱好 <span class="text-gray-500 text-sm">(用逗号分隔)</span></label>
-              <input id="interests" name="interests" type="text" value={profile.interests ?? ""} placeholder="例如：徒步, 烹饪, 音乐" class="w-full border rounded px-3 py-2" />
+
+            <!-- 兴趣爱好 -->
+            <div class="bg-white p-4 rounded border">
+              <div class="flex justify-between">
+                <label class="block font-medium">兴趣爱好</label>
+                <select name="privacy_interests" class="text-sm border rounded px-2 py-1">
+                  {privacyOptions.map(opt => <option value={opt.value} selected={profile.privacy_interests === opt.value}>{opt.label}</option>)}
+                </select>
+              </div>
+              <input name="interests" type="text" value={profile.interests ?? ""} placeholder="用逗号分隔" class="mt-2 w-full border rounded px-3 py-2" />
             </div>
-            <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700">保存资料</button>
+
+            <button type="submit" class="w-full bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700 font-bold">保存资料</button>
           </form>
         </div>
       ) : (
