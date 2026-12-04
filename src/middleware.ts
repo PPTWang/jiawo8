@@ -65,3 +65,4 @@ export const onRequest: MiddlewareHandler<Response> = async function onRequest(
   const response = await next();
   return response;
 };
+
