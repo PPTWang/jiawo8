@@ -7,8 +7,13 @@ export const onRequest: MiddlewareHandler<Response> = async function onRequest(
   next
 ) {
   const runtime = getRuntime(request);
-  const env = runtime?.env as Record<string, string> | undefined;
   
+  // 【新增判断】：如果在预渲染（本地构建）阶段没有运行时环境，直接放行，不查数据库
+  if (!runtime || !runtime.env) {
+    return await next();
+  }
+
+  const env = runtime.env as Record<string, string> | undefined;
   const site_owner = env?.PUBLIC_SITE_OWNER || import.meta.env.PUBLIC_SITE_OWNER;
   const adminPath = env?.PUBLIC_ADMIN_PATH || import.meta.env.PUBLIC_ADMIN_PATH || "admin-999";
   const local_test_user = env?.LOCAL_TEST_USER || import.meta.env.LOCAL_TEST_USER;
@@ -16,31 +21,36 @@ export const onRequest: MiddlewareHandler<Response> = async function onRequest(
   const { url } = request;
   const { pathname } = new URL(url);
 
-  // ==========================================
   // 1. WordPress 旧链接 301 重定向拦截
-  // ==========================================
   const wpPatterns = [
-    /^\/wp-/i,                 // /wp-admin, /wp-login.php, /wp-json 等
-    /^\/feed\/?$/i,            // /feed
-    /^\/comments\/feed\/?$/i,  // /comments/feed
-    /^\/\d{4}\/\d{2}(\/\d{2})?\//i, // 日期归档格式，如 /2023/10/01/xxx
-    /^\/archives\//i,          // /archives/123
-    /^\/category\//i,          // /category/xxx
-    /^\/tag\//i,               // /tag/xxx
-    /^\/author\//i             // /author/admin
+    /^\/wp-/i,                 
+    /^\/feed\/?$/i,            
+    /^\/comments\/feed\/?$/i,  
+    /^\/\d{4}\/\d{2}(\/\d{2})?\//i, 
+    /^\/archives\//i,          
+    /^\/category\//i,          
+    /^\/tag\//i,               
+    /^\/author\//i             
   ];
 
   if (wpPatterns.some(pattern => pattern.test(pathname))) {
-    // 返回 301 永久重定向到首页
     return new Response(null, { 
       status: 301, 
       headers: { Location: "/" } 
     });
   }
 
-  // ==========================================
-  // 2. 后台权限验证逻辑
-  // ==========================================
+  // 2. 拦截缺少参数的无效动态路由 (防止满屏源码)
+  if (pathname === "/user" || pathname === "/u") {
+    return new Response(null, { status: 404 });
+  }
+
+  // 3. 拦截 /admin 旧路径
+  if (/^\/admin(\/|$)/i.test(pathname)) {
+    return new Response(null, { status: 404 });
+  }
+
+  // 4. 后台权限验证逻辑
   const sid: string | undefined = cookies.get("sid")?.value;
   let username = local_test_user;
   if (!username) {
@@ -48,7 +58,6 @@ export const onRequest: MiddlewareHandler<Response> = async function onRequest(
   }
   locals.username = username;
 
-  // 拦截未授权的自定义后台路径
   if (pathname.startsWith(`/${adminPath}`) && username !== site_owner) {
     return new Response("404 Not Found", { status: 404 });
   }

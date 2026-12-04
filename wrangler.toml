@@ -8,6 +8,7 @@ main = "dist/_worker.js"
 # 2. 声明静态资源目录
 [assets]
 directory = "./dist"
+not_found_handling = "404-page"
 
 # 3. 你已有的 D1 数据库绑定
 [[d1_databases]]

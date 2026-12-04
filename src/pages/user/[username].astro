@@ -6,6 +6,9 @@ import { processPrivacy } from "../../utils/privacy";
 
 const currentUsername = Astro.locals.username;
 const targetUsername = Astro.params.username;
+if (!targetUsername) {
+  return Astro.redirect("/404"); // 或直接返回 new Response(null, { status: 404 })
+}
 
 if (!targetUsername) {
   return Astro.redirect("/discover");
@@ -35,6 +38,7 @@ const displayProfile = processPrivacy(
   profile.username, 
   !!matchId 
 );
+
 ---
 
 <Layout title={`${displayProfile.display_name} 的主页`}>
