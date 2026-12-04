@@ -1,0 +1,53 @@
+---
+import Header from "../components/Header.astro";
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout title="页面找不到 - 404">
+  <Header />
+  <main class="flex flex-col items-center justify-center min-h-[70vh] px-4 text-center">
+    
+    <!-- 视觉图标 -->
+    <div class="w-32 h-32 bg-indigo-50 text-indigo-500 rounded-full flex items-center justify-center mb-8">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-16 h-16">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+    </div>
+
+    <h1 class="text-4xl font-extrabold text-gray-900 mb-4">哎呀，页面迷路了</h1>
+    
+    <p class="text-gray-500 mb-8 max-w-md">
+      您访问的页面可能已被删除、更名，或者您输入的网址有误。<br/>
+      如果您是通过旧版网站的链接点进来的，该内容可能已经迁移。
+    </p>
+
+    <div class="flex flex-col sm:flex-row gap-4 mb-12">
+      <a href="/" class="bg-indigo-600 text-white px-8 py-3 rounded-lg font-medium hover:bg-indigo-700 transition-colors shadow-sm">
+        返回首页
+      </a>
+      <a href="/discover" class="bg-white border border-gray-300 text-gray-700 px-8 py-3 rounded-lg font-medium hover:bg-gray-50 transition-colors shadow-sm">
+        去发现有趣的人
+      </a>
+    </div>
+
+    <p class="text-sm text-gray-400">
+      <span id="countdown">5</span> 秒后自动返回首页...
+    </p>
+  </main>
+</Layout>
+
+<script>
+  // 自动倒计时跳转逻辑
+  let seconds = 5;
+  const countdownEl = document.getElementById('countdown');
+
+  const timer = setInterval(() => {
+    seconds--;
+    if (countdownEl) countdownEl.innerText = seconds.toString();
+
+    if (seconds <= 0) {
+      clearInterval(timer);
+      window.location.href = '/'; // 跳转到首页
+    }
+  }, 1000);
+</script>

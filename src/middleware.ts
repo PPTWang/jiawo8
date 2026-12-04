@@ -15,15 +15,40 @@ export const onRequest: MiddlewareHandler<Response> = async function onRequest(
 
   const { url } = request;
   const { pathname } = new URL(url);
+
+  // ==========================================
+  // 1. WordPress 旧链接 301 重定向拦截
+  // ==========================================
+  const wpPatterns = [
+    /^\/wp-/i,                 // /wp-admin, /wp-login.php, /wp-json 等
+    /^\/feed\/?$/i,            // /feed
+    /^\/comments\/feed\/?$/i,  // /comments/feed
+    /^\/\d{4}\/\d{2}(\/\d{2})?\//i, // 日期归档格式，如 /2023/10/01/xxx
+    /^\/archives\//i,          // /archives/123
+    /^\/category\//i,          // /category/xxx
+    /^\/tag\//i,               // /tag/xxx
+    /^\/author\//i             // /author/admin
+  ];
+
+  if (wpPatterns.some(pattern => pattern.test(pathname))) {
+    // 返回 301 永久重定向到首页
+    return new Response(null, { 
+      status: 301, 
+      headers: { Location: "/" } 
+    });
+  }
+
+  // ==========================================
+  // 2. 后台权限验证逻辑
+  // ==========================================
   const sid: string | undefined = cookies.get("sid")?.value;
-  
   let username = local_test_user;
   if (!username) {
     username = await userFromSession(request, sid);
   }
   locals.username = username;
 
-  // 如果访问的路径以自定义后台路径开头，但你不是管理员，直接伪装成 404
+  // 拦截未授权的自定义后台路径
   if (pathname.startsWith(`/${adminPath}`) && username !== site_owner) {
     return new Response("404 Not Found", { status: 404 });
   }
