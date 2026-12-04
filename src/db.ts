@@ -503,6 +503,12 @@ export interface PublicProfile {
   interests: string | null;
   avatar_url: string | null;
   created_at: string;
+  privacy_nickname: number;
+  privacy_location: number;
+  privacy_bio: number;
+  privacy_interests: number;
+  privacy_avatar: number;
+  privacy_birthdate: number;
 }
 
 // 根据用户名获取公开资料（不包含密码等敏感信息）
@@ -514,7 +520,8 @@ export async function getPublicProfile(
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
   
   const query = `
-    SELECT id, username, nickname, gender, birthdate, location, bio, interests, avatar_url, created_at
+    SELECT id, username, nickname, gender, birthdate, location, bio, interests, avatar_url, created_at,
+           privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate
     FROM users
     WHERE username = ?1 AND is_active = 1
   `;

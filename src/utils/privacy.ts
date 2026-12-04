@@ -1,17 +1,15 @@
 import { maskSensitive } from "./filter";
 
 export interface PrivacySettings {
-  privacy_nickname: number;
   privacy_location: number;
   privacy_bio: number;
   privacy_interests: number;
-  privacy_avatar: number;
   privacy_birthdate: number;
 }
 
 export function processPrivacy(
   data: any, 
-  privacy: PrivacySettings, 
+  privacy: any, // 接收完整的 profile
   viewerUsername: string | null, 
   targetUsername: string,
   isMatched: boolean
@@ -19,29 +17,31 @@ export function processPrivacy(
   const isMe = viewerUsername === targetUsername;
   const result = { ...data };
 
-  const canSee = (level: number) => {
+  const canSee = (level: number | undefined) => {
     if (isMe) return true;
-    if (level === 0) return true;
+    if (level === undefined || level === 0) return true; // 0 或 undefined 默认公开
     if (level === 1) return false;
     if (level === 2) return isMatched;
-    return false;
+    return true;
   };
 
-  if (!canSee(privacy.privacy_nickname)) result.nickname = null;
+  // 1. 头像和昵称强制公开（直接保留，不做隐藏处理）
+  // 注意：这里不需要判断 canSee，保留原值即可
+
+  // 2. 其他字段根据隐私设置判断
   if (!canSee(privacy.privacy_location)) result.location = null;
   if (!canSee(privacy.privacy_bio)) result.bio = null;
   if (!canSee(privacy.privacy_interests)) result.interests = null;
-  if (!canSee(privacy.privacy_avatar)) result.avatar_url = null;
 
-  // 出生日期特殊处理：年份强制可见，完整日期看权限
+  // 3. 生日特殊处理：年份强制可见，完整日期看权限
   if (result.birthdate) {
     result.birth_year = result.birthdate.substring(0, 4);
     if (!canSee(privacy.privacy_birthdate)) {
-      result.birthdate = null; // 隐藏完整日期
+      result.birthdate = null;
     }
   }
 
-  // 敏感词处理
+  // 4. 敏感词处理
   if (result.nickname) result.nickname = maskSensitive(result.nickname);
   if (result.location) result.location = maskSensitive(result.location);
   if (result.bio) result.bio = maskSensitive(result.bio);
