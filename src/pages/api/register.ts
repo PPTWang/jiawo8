@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { hashPassword } from "../../utils/auth";
 import { createUser, getUserByUsername, getUserByEmail, setVerificationToken } from "../../db";
+import { normalizeEmail } from "../../utils/email";
 import { sendMail } from "../../utils/mailer";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
 
@@ -12,7 +13,7 @@ export const post: APIRoute = async ({ request }) => {
   const form = await request.formData();
   const username = form.get("username")?.toString().trim();
   const password = form.get("password")?.toString();
-  const email = form.get("email")?.toString().trim();
+  const email = normalizeEmail(form.get("email"));
   const gender = form.get("gender")?.toString().trim();
 
   if (!username || !password || password.length < 6 || !email) {
@@ -39,7 +40,23 @@ export const post: APIRoute = async ({ request }) => {
   }
 
   const hash = await hashPassword(password);
-  const userId = await createUser(request, username, hash, email, gender); 
+
+  let userId: number;
+  try {
+    userId = await createUser(request, username, hash, email, gender);
+  } catch (e: any) {
+    // 并发下同一邮箱/用户名同时注册：上面的查重可能都被绕过，
+    // 这里靠 users.email / users.username 的唯一约束兜底，转成友好提示
+    const msg = String(e?.message ?? e);
+    if (msg.includes("UNIQUE")) {
+      const isUsername = msg.includes("users.username") || msg.toLowerCase().includes("username");
+      return new Response(null, {
+        status: 302,
+        headers: { Location: isUsername ? "/register?error=taken" : "/register?error=email_taken" },
+      });
+    }
+    throw e;
+  }
 
   const token = crypto.randomUUID();
   await setVerificationToken(request, userId, token);

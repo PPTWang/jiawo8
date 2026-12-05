@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { getUserByEmail, setVerificationToken } from "../../db";
 import { sendMail } from "../../utils/mailer";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
+import { normalizeEmail } from "../../utils/email";   // ← 新增
 
 export const post: APIRoute = async ({ request }) => {
   const runtime = getRuntime(request);
@@ -9,7 +10,7 @@ export const post: APIRoute = async ({ request }) => {
   const domain = env?.PUBLIC_DOMAIN || "jiawo8.com";
 
   const form = await request.formData();
-  const email = form.get("email")?.toString().trim();
+  const email = normalizeEmail(form.get("email"));
 
   if (!email) {
     return new Response(null, { status: 302, headers: { Location: "/resend-verification?success=1" } });
