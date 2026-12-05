@@ -25,7 +25,7 @@ export const oauthConfigs: Record<string, any> = {
 export function getAuthUrl(provider: string, clientId: string, redirectUri: string, state: string) {
   const config = oauthConfigs[provider];
   if (!config) throw new Error("不支持的平台");
-
+  
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
@@ -33,7 +33,7 @@ export function getAuthUrl(provider: string, clientId: string, redirectUri: stri
     state: state,
     scope: config.scope,
   });
-
+  
   if (provider === 'wechat') {
     return `${config.authUrl}?${params.toString()}#wechat_redirect`;
   }
@@ -49,13 +49,13 @@ export async function handleCallback(provider: string, code: string, clientId: s
   if (provider === 'wechat') {
     const tokenRes = await fetch(`${config.tokenUrl}?appid=${clientId}&secret=${clientSecret}&code=${code}&grant_type=authorization_code`);
     const tokenData = await tokenRes.json();
-
+    
     if (!tokenData.access_token) throw new Error("微信Token获取失败");
 
     const userRes = await fetch(`${config.userUrl}?access_token=${tokenData.access_token}&openid=${tokenData.openid}`);
     const userData = await userRes.json();
-
-    return { providerUserId: tokenData.openid, nickname: userData.nickname, avatar: userData.headimgurl };
+    
+    return { providerUserId: tokenData.openid, nickname: userData.nickname, avatar: userData.headimgurl, profile: null };
   }
 
   // --- 微博逻辑 ---
@@ -100,6 +100,15 @@ export async function handleCallback(provider: string, code: string, clientId: s
     );
     const userData = await userRes.json();
 
+    const uid = String(tokenData.uid || "");
+    if (!uid || uid === "undefined" || uid === "null") {
+      throw new Error("微博授权没有返回 uid，请重新授权一次");
+    }
+
+    const homepage = userData.profile_url
+      ? `https://${String(userData.profile_url).replace(/^https?:\/\//, "")}`
+      : `https://weibo.com/u/${uid}`;
+
     return {
       providerUserId: uid,
       nickname: userData.screen_name || userData.name || "微博用户",
@@ -116,7 +125,6 @@ export async function handleCallback(provider: string, code: string, clientId: s
         verified: !!userData.verified,
       },
     };
-
   }
 
   // --- QQ 逻辑 ---
@@ -131,8 +139,19 @@ export async function handleCallback(provider: string, code: string, clientId: s
 
     const userRes = await fetch(`${config.userUrl}?access_token=${tokenData.access_token}&oauth_consumer_key=${clientId}&openid=${openid}`);
     const userData = await userRes.json();
-
-    return { providerUserId: openid, nickname: userData.nickname, avatar: userData.figureurl_qq_1 };
+    
+    // QQ 互联不提供 QQ 号码，只有 openid + 昵称/性别/省市/头像
+    return {
+      providerUserId: openid,
+      nickname: userData.nickname,
+      avatar: userData.figureurl_qq_1,
+      profile: {
+        gender: userData.gender || "",
+        province: userData.province || "",
+        city: userData.city || "",
+        avatar: userData.figureurl_qq_2 || userData.figureurl_qq_1 || "",
+      },
+    };
   }
 
   throw new Error("处理逻辑异常");
