@@ -135,7 +135,7 @@ const shareTitle = `推荐给你一个有趣的人：${displayProfile.display_na
 
 <!-- 自定义分享面板 (默认隐藏) -->
 <div id="share-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-end sm:items-center justify-center sm:p-4">
-  <div class="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl p-6 transform transition-transform translate-y-full sm:translate-y-0" id="share-panel">
+  <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6 transform transition-transform translate-y-full sm:translate-y-0" id="share-panel">
     <div class="flex justify-between items-center mb-6">
       <h3 class="text-lg font-bold text-gray-900">分享给朋友</h3>
       <button id="close-share" class="text-gray-400 hover:text-gray-600">
@@ -145,8 +145,8 @@ const shareTitle = `推荐给你一个有趣的人：${displayProfile.display_na
       </button>
     </div>
 
-    <!-- 分享平台图标 -->
-    <div class="grid grid-cols-4 gap-4 mb-8 text-center text-xs text-gray-600">
+    <!-- 分享平台图标 (调整为 5 列) -->
+    <div class="grid grid-cols-5 gap-2 mb-8 text-center text-xs text-gray-600">
       <!-- 微信 -->
       <a href="javascript:void(0)" id="share-wechat" class="flex flex-col items-center gap-2 hover:opacity-80">
         <div class="w-12 h-12 bg-green-500 rounded-full flex items-center justify-center text-white text-xl">
@@ -154,6 +154,7 @@ const shareTitle = `推荐给你一个有趣的人：${displayProfile.display_na
         </div>
         <span>微信</span>
       </a>
+      
       <!-- 微博 -->
       <a href={`https://service.weibo.com/share/share.php?url=${encodeURIComponent(shareUrl)}&title=${encodeURIComponent(shareTitle)}`} target="_blank" rel="noopener" class="flex flex-col items-center gap-2 hover:opacity-80">
         <div class="w-12 h-12 bg-red-500 rounded-full flex items-center justify-center text-white text-xl">
@@ -161,6 +162,15 @@ const shareTitle = `推荐给你一个有趣的人：${displayProfile.display_na
         </div>
         <span>微博</span>
       </a>
+
+      <!-- QQ -->
+      <a href={`https://connect.qq.com/widget/shareqq/index.html?url=${encodeURIComponent(shareUrl)}&title=${encodeURIComponent(shareTitle)}`} target="_blank" rel="noopener" class="flex flex-col items-center gap-2 hover:opacity-80">
+        <div class="w-12 h-12 bg-blue-500 rounded-full flex items-center justify-center text-white text-xl">
+          <svg fill="currentColor" viewBox="0 0 24 24" class="w-6 h-6"><path d="M12 2C8.13 2 5 5.13 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.87-3.13-7-7-7zm0 10c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm-2 7h4v2h-4v-2z"/></svg>
+        </div>
+        <span>QQ</span>
+      </a>
+
       <!-- X (Twitter) -->
       <a href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareTitle)}`} target="_blank" rel="noopener" class="flex flex-col items-center gap-2 hover:opacity-80">
         <div class="w-12 h-12 bg-black rounded-full flex items-center justify-center text-white text-xl">
@@ -168,6 +178,7 @@ const shareTitle = `推荐给你一个有趣的人：${displayProfile.display_na
         </div>
         <span>X</span>
       </a>
+      
       <!-- 复制链接 -->
       <a href="javascript:void(0)" id="share-copy" class="flex flex-col items-center gap-2 hover:opacity-80">
         <div class="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center text-gray-700 text-xl">
@@ -194,7 +205,6 @@ const shareTitle = `推荐给你一个有趣的人：${displayProfile.display_na
 
   function openModal() {
     shareModal.classList.remove('hidden');
-    // 简单的上滑动画
     setTimeout(() => {
       sharePanel.classList.remove('translate-y-full');
     }, 10);
@@ -207,9 +217,7 @@ const shareTitle = `推荐给你一个有趣的人：${displayProfile.display_na
     }, 300);
   }
 
-  // 点击分享按钮
   shareBtn.addEventListener('click', async () => {
-    // 如果支持原生分享（大多数移动端浏览器）
     if (navigator.share) {
       try {
         await navigator.share({
@@ -217,12 +225,8 @@ const shareTitle = `推荐给你一个有趣的人：${displayProfile.display_na
           url: shareUrl,
         });
         return;
-      } catch (err) {
-        // 用户取消或报错，降级到自定义面板
-        console.log('原生分享取消', err);
-      }
+      } catch (err) {}
     }
-    // 降级展示自定义面板
     openModal();
   });
 
@@ -231,12 +235,10 @@ const shareTitle = `推荐给你一个有趣的人：${displayProfile.display_na
     if (e.target === shareModal) closeModal();
   });
 
-  // 微信分享提示
   shareWechat.addEventListener('click', () => {
     alert('请点击右上角菜单，选择“分享到朋友圈”或“发送给朋友”。\n或者直接复制下方的链接发送给好友。');
   });
 
-  // 复制链接
   shareCopy.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
