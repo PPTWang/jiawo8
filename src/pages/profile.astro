@@ -12,6 +12,15 @@ const upload = Astro.url.searchParams.get("upload") === "success";
 const boundMsg = Astro.url.searchParams.get("bound") === "success";
 const unboundMsg = Astro.url.searchParams.get("unbound") === "success";
 
+// 绑定失败的错误提示
+const errorCode = Astro.url.searchParams.get("error");
+const bindErrors: Record<string, string> = {
+  already_bound_by_other: "该微博 / QQ 账号已经绑定了其他用户，无法重复绑定。请换一个账号，或先到原账号解绑后再试。",
+  invalid_state: "授权链接已失效，请重新点击\"去绑定\"。",
+  bind_failed: "绑定失败，请稍后重试。"
+};
+const bindError = errorCode ? (bindErrors[errorCode] ?? "绑定失败，请稍后重试。") : "";
+
 const privacyOptions = [
   { value: 0, label: "所有人可见" },
   { value: 1, label: "仅自己可见" },
@@ -19,7 +28,6 @@ const privacyOptions = [
 ];
 
 const providers = [
-  { id: 'wechat', name: '微信', color: 'bg-green-500' },
   { id: 'weibo', name: '微博', color: 'bg-red-500' },
   { id: 'qq', name: 'QQ', color: 'bg-blue-500' }
 ];
@@ -40,6 +48,7 @@ const providers = [
           {upload && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">头像上传成功！</p>}
           {boundMsg && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">第三方账号绑定成功！</p>}
           {unboundMsg && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">第三方账号已解绑。</p>}
+          {errorCode && <p class="mb-4 text-red-600 bg-red-50 border border-red-100 p-3 rounded text-sm leading-relaxed"><strong>绑定失败：</strong>{bindError}</p>}
 
           <!-- 头像 (强制公开) -->
           <div class="mb-6 flex items-center gap-4 bg-gray-50 p-4 rounded-lg border border-gray-100">
@@ -96,13 +105,10 @@ const providers = [
             <!-- 性别 (强制公开) -->
             <div class="bg-gray-50 p-4 rounded border border-gray-200">
               <label class="block font-medium">性别</label>
-              <p class="text-xs text-gray-500 mt-1 mb-2">性别强制所有人可见。</p>
-              <select name="gender" class="w-full border rounded px-3 py-2">
-                <option value="">保密</option>
-                <option value="female" selected={profile.gender === "female"}>女</option>
-                <option value="male" selected={profile.gender === "male"}>男</option>
-                <option value="other" selected={profile.gender === "other"}>其他</option>
-              </select>
+              <p class="text-xs text-gray-500 mt-1 mb-2">性别强制所有人可见，注册后不可修改。</p>
+              <div class="w-full border rounded px-3 py-2 bg-gray-100 text-gray-700 select-none">
+                {profile.gender === "male" ? "男" : profile.gender === "female" ? "女" : "未设置（不可修改）"}
+              </div>
             </div>
 
             <!-- 出生日期 (年份公开，月日可隐藏) -->
@@ -131,7 +137,23 @@ const providers = [
                   ))}
                 </select>
               </div>
-              <input name="location" type="text" value={profile.location ?? ""} class="mt-2 w-full border rounded px-3 py-2" />
+              <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <select id="loc-country" class="w-full border rounded px-2 py-2 text-sm bg-white">
+                  <option value="">请选择国家 / 地区</option>
+                </select>
+                <select id="loc-province" class="w-full border rounded px-2 py-2 text-sm bg-white" disabled>
+                  <option value="">省份</option>
+                </select>
+                <select id="loc-city" class="w-full border rounded px-2 py-2 text-sm bg-white" disabled>
+                  <option value="">城市</option>
+                </select>
+                <select id="loc-district" class="w-full border rounded px-2 py-2 text-sm bg-white" disabled>
+                  <option value="">区 / 县</option>
+                </select>
+              </div>
+              <input type="hidden" name="location" id="loc-hidden" value={profile.location ?? ""} />
+              <p class="mt-2 text-xs text-gray-500">不必选到最后一级，选到国家、省份或城市都可以；海外只选国家即可。</p>
+              <p class="mt-1 text-xs text-gray-400" id="loc-preview">{profile.location ?? ""}</p>
             </div>
 
             <!-- 个人简介 -->
@@ -161,7 +183,7 @@ const providers = [
             </div>
 
             <!-- 第三方账号展示与隐私 (如果有绑定的昵称) -->
-            {['wechat', 'weibo', 'qq'].map((pId) => {
+            {['weibo', 'qq'].map((pId) => {
               const pName = providers.find(x => x.id === pId)?.name;
               const dataName = (profile as any)[`${pId}_name`];
               const privacyVal = (profile as any)[`privacy_${pId}`];
@@ -198,3 +220,107 @@ const providers = [
 <style>
   main { margin: auto; padding: 1.5rem; max-width: 60ch; }
 </style>
+<script>
+  // 常见国家 / 地区（中国单独放在最前面）
+  const COUNTRY_GROUPS = {
+    亚洲: ["日本", "韩国", "蒙古", "越南", "老挝", "柬埔寨", "泰国", "缅甸", "马来西亚", "新加坡", "印度尼西亚", "菲律宾", "文莱", "印度", "巴基斯坦", "孟加拉国", "斯里兰卡", "尼泊尔", "哈萨克斯坦", "乌兹别克斯坦", "阿联酋", "沙特阿拉伯", "卡塔尔", "以色列", "土耳其", "伊朗"],
+    欧洲: ["英国", "爱尔兰", "法国", "德国", "荷兰", "比利时", "卢森堡", "瑞士", "奥地利", "意大利", "西班牙", "葡萄牙", "希腊", "波兰", "捷克", "匈牙利", "罗马尼亚", "保加利亚", "瑞典", "挪威", "丹麦", "芬兰", "冰岛", "俄罗斯", "乌克兰", "白俄罗斯", "立陶宛", "拉脱维亚", "爱沙尼亚", "塞尔维亚", "克罗地亚", "斯洛文尼亚"],
+    北美洲: ["美国", "加拿大", "墨西哥", "古巴", "牙买加", "巴拿马", "哥斯达黎加"],
+    南美洲: ["巴西", "阿根廷", "智利", "秘鲁", "哥伦比亚", "委内瑞拉", "厄瓜多尔", "乌拉圭", "巴拉圭", "玻利维亚"],
+    大洋洲: ["澳大利亚", "新西兰", "斐济"],
+    非洲: ["埃及", "南非", "摩洛哥", "阿尔及利亚", "突尼斯", "尼日利亚", "肯尼亚", "埃塞俄比亚", "加纳", "坦桑尼亚", "塞内加尔"],
+    其他: ["其他国家"],
+  };
+
+  (function () {
+    const countrySel = document.getElementById("loc-country");
+    const provinceSel = document.getElementById("loc-province");
+    const citySel = document.getElementById("loc-city");
+    const districtSel = document.getElementById("loc-district");
+    const hidden = document.getElementById("loc-hidden");
+    const preview = document.getElementById("loc-preview");
+    if (!countrySel || !provinceSel || !citySel || !districtSel || !hidden || !preview) return;
+
+    countrySel.appendChild(new Option("中国", "中国"));
+    Object.keys(COUNTRY_GROUPS).forEach(function (group) {
+      const og = document.createElement("optgroup");
+      og.label = group;
+      COUNTRY_GROUPS[group].forEach(function (name) { og.appendChild(new Option(name, name)); });
+      countrySel.appendChild(og);
+    });
+
+    let regions = null;
+    let loading = null;
+
+    function loadRegions() {
+      if (regions) return Promise.resolve(regions);
+      if (!loading) {
+        loading = fetch("/data/china-regions.json")
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (data) { regions = data; return data; })
+          .catch(function (err) { loading = null; throw err; });
+      }
+      return loading;
+    }
+
+    function onLoadError() {
+      preview.textContent = "地区数据加载失败，请刷新页面重试。";
+      return null;
+    }
+
+    function fill(sel, items, placeholder) {
+      sel.innerHTML = "";
+      sel.appendChild(new Option(placeholder, ""));
+      items.forEach(function (name) { sel.appendChild(new Option(name, name)); });
+      sel.value = "";
+      sel.disabled = items.length === 0;
+    }
+
+    function sync() {
+      const parts = [countrySel.value, provinceSel.value, citySel.value, districtSel.value].filter(Boolean);
+      // 直辖市会出现“北京市 / 北京市”这种重复，去掉相邻重复项
+      const merged = parts.filter(function (v, i) { return i === 0 || v !== parts[i - 1]; });
+      hidden.value = merged.join(" ");
+      preview.textContent = hidden.value || "未填写";
+    }
+
+    countrySel.addEventListener("change", function () {
+      const c = countrySel.value;
+      fill(provinceSel, [], "省份");
+      fill(citySel, [], "城市");
+      fill(districtSel, [], "区 / 县");
+      sync();
+      if (c !== "中国") return;
+
+      loadRegions().then(function (data) {
+        if (!data || countrySel.value !== "中国") return;
+        fill(provinceSel, Object.keys(data), "省份（可不选）");
+      }).catch(onLoadError);
+    });
+
+    provinceSel.addEventListener("change", function () {
+      if (countrySel.value !== "中国") return;
+      loadRegions().then(function (data) {
+        if (!data) return;
+        const cities = data[provinceSel.value] ? Object.keys(data[provinceSel.value]) : [];
+        fill(citySel, cities, "城市（可不选）");
+        fill(districtSel, [], "区 / 县");
+        sync();
+      }).catch(onLoadError);
+    });
+
+    citySel.addEventListener("change", function () {
+      loadRegions().then(function (data) {
+        if (!data) return;
+        const cities = data[provinceSel.value] || {};
+        fill(districtSel, cities[citySel.value] || [], "区 / 县（可不选）");
+        sync();
+      }).catch(onLoadError);
+    });
+
+    districtSel.addEventListener("change", sync);
+  })();
+</script>
