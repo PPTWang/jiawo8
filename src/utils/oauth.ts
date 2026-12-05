@@ -1,0 +1,100 @@
+// 各平台配置
+export const oauthConfigs: Record<string, any> = {
+  wechat: {
+    authUrl: 'https://open.weixin.qq.com/connect/qrconnect',
+    tokenUrl: 'https://api.weixin.qq.com/sns/oauth2/access_token',
+    userUrl: 'https://api.weixin.qq.com/sns/userinfo',
+    scope: 'snsapi_login',
+  },
+  weibo: {
+    authUrl: 'https://api.weibo.com/oauth2/authorize',
+    tokenUrl: 'https://api.weibo.com/oauth2/access_token',
+    userUrl: 'https://api.weibo.com/2/users/show.json',
+    scope: '',
+  },
+  qq: {
+    authUrl: 'https://graph.qq.com/oauth2.0/authorize',
+    tokenUrl: 'https://graph.qq.com/oauth2.0/token',
+    meUrl: 'https://graph.qq.com/oauth2.0/me',
+    userUrl: 'https://graph.qq.com/user/get_user_info',
+    scope: 'get_user_info',
+  }
+};
+
+// 1. 生成授权链接
+export function getAuthUrl(provider: string, clientId: string, redirectUri: string, state: string) {
+  const config = oauthConfigs[provider];
+  if (!config) throw new Error("不支持的平台");
+  
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    state: state,
+    scope: config.scope,
+  });
+  
+  if (provider === 'wechat') {
+    return `${config.authUrl}?${params.toString()}#wechat_redirect`;
+  }
+  return `${config.authUrl}?${params.toString()}`;
+}
+
+// 2. 用 code 换取 Token 和用户信息
+export async function handleCallback(provider: string, code: string, clientId: string, clientSecret: string, redirectUri: string) {
+  const config = oauthConfigs[provider];
+  if (!config) throw new Error("不支持的平台");
+
+  // --- 微信逻辑 ---
+  if (provider === 'wechat') {
+    const tokenRes = await fetch(`${config.tokenUrl}?appid=${clientId}&secret=${clientSecret}&code=${code}&grant_type=authorization_code`);
+    const tokenData = await tokenRes.json();
+    
+    if (!tokenData.access_token) throw new Error("微信Token获取失败");
+
+    const userRes = await fetch(`${config.userUrl}?access_token=${tokenData.access_token}&openid=${tokenData.openid}`);
+    const userData = await userRes.json();
+    
+    return { providerUserId: tokenData.openid, nickname: userData.nickname, avatar: userData.headimgurl };
+  }
+
+  // --- 微博逻辑 ---
+  if (provider === 'weibo') {
+    const tokenRes = await fetch(config.tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        grant_type: 'authorization_code',
+        code: code,
+        redirect_uri: redirectUri,
+      }).toString()
+    });
+    const tokenData = await tokenRes.json();
+    if (!tokenData.access_token) throw new Error("微博Token获取失败");
+
+    const userRes = await fetch(`${config.userUrl}?access_token=${tokenData.access_token}&uid=${tokenData.uid}`);
+    const userData = await userRes.json();
+    
+    return { providerUserId: tokenData.uid.toString(), nickname: userData.screen_name, avatar: userData.profile_image_url };
+  }
+
+  // --- QQ 逻辑 ---
+  if (provider === 'qq') {
+    const tokenRes = await fetch(`${config.tokenUrl}?grant_type=authorization_code&client_id=${clientId}&client_secret=${clientSecret}&code=${code}&redirect_uri=${redirectUri}&fmt=json`);
+    const tokenData = await tokenRes.json();
+    if (!tokenData.access_token) throw new Error("QQ Token获取失败");
+
+    const meRes = await fetch(`${config.meUrl}?access_token=${tokenData.access_token}&fmt=json`);
+    const meData = await meRes.json();
+    const openid = meData.openid;
+
+    const userRes = await fetch(`${config.userUrl}?access_token=${tokenData.access_token}&oauth_consumer_key=${clientId}&openid=${openid}`);
+    const userData = await userRes.json();
+    
+    return { providerUserId: openid, nickname: userData.nickname, avatar: userData.figureurl_qq_1 };
+  }
+
+  throw new Error("处理逻辑异常");
+}

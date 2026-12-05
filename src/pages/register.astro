@@ -58,5 +58,10 @@ if (errorCode === "email_unverified") {
     <p class="mt-6 text-center text-sm text-gray-600">
       已有账号？ <a href="/login" class="text-indigo-600 hover:underline font-medium">去登录</a>
     </p>
+    
+    <div class="flex justify-center gap-4">
+    <a href="/api/auth/login?provider=weibo" class="text-sm text-red-600 hover:underline">微博</a>
+    <a href="/api/auth/login?provider=qq" class="text-sm text-blue-600 hover:underline">QQ</a>
+  </div>
   </main>
 </Layout>

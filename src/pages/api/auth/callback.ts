@@ -1,0 +1,144 @@
+import type { APIRoute } from "astro";
+import { getRuntime } from "@astrojs/cloudflare/runtime";
+import { handleCallback } from "../../../utils/oauth";
+import { createSession, createUser, getUserByUsername } from "../../../db";
+import { hashPassword } from "../../../utils/auth";
+
+export const get: APIRoute = async ({ request, cookies, redirect, locals }) => {
+  const url = new URL(request.url);
+  const code = url.searchParams.get("code");
+  const stateStr = url.searchParams.get("state");
+
+  if (!code || !stateStr) {
+    return redirect("/login?error=oauth_failed");
+  }
+
+  // 1. 校验 state
+  const cookieState = cookies.get("oauth_state")?.value;
+  if (cookieState !== stateStr) {
+    return redirect("/login?error=invalid_state");
+  }
+  cookies.delete("oauth_state");
+
+  let stateObj;
+  try {
+    stateObj = JSON.parse(atob(stateStr));
+  } catch (e) {
+    return redirect("/login?error=invalid_state_format");
+  }
+
+  const { provider, bind } = stateObj;
+
+  const runtime = getRuntime(request);
+  const env = runtime?.env as Record<string, string> | undefined;
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+
+  const clientId = env?.[`${provider.toUpperCase()}_CLIENT_ID`]!;
+  const clientSecret = env?.[`${provider.toUpperCase()}_CLIENT_SECRET`]!;
+  const redirectUri = `https://${env?.PUBLIC_DOMAIN || "jiawo8.com"}/api/auth/callback`;
+
+  try {
+    // 2. 换取用户信息
+    const userInfo = await handleCallback(provider, code, clientId, clientSecret, redirectUri);
+
+    // 3. 查库判断是否已绑定
+    const oauthRecord = await SITE_DB.prepare(
+      "SELECT user_id FROM oauth_accounts WHERE provider = ?1 AND provider_user_id = ?2"
+    ).bind(provider, userInfo.providerUserId).first<{ user_id: number }>();
+
+    // ==========================================
+    // 分支 A: 如果是为了在后台绑定已有账号
+    // ==========================================
+    if (bind) {
+      const currentUsername = locals.username;
+      if (!currentUsername) {
+        return redirect("/login"); // 如果未登录，拒绝绑定
+      }
+
+      // 检查这个第三方账号是否已经被别人绑定了
+      if (oauthRecord) {
+        return redirect("/profile?error=already_bound_by_other");
+      }
+
+      // 获取当前用户 ID
+      const currentUser = await SITE_DB.prepare("SELECT id FROM users WHERE username = ?1")
+        .bind(currentUsername).first<{ id: number }>();
+
+      if (currentUser) {
+        // 写入绑定表
+        await SITE_DB.prepare(
+          "INSERT OR IGNORE INTO oauth_accounts (user_id, provider, provider_user_id) VALUES (?1, ?2, ?3)"
+        ).bind(currentUser.id, provider, userInfo.providerUserId).run();
+
+        // 更新对应用户表里的昵称字段
+        const nameColumn = `${provider}_name`; // wechat_name, weibo_name, qq_name
+        await SITE_DB.prepare(
+          `UPDATE users SET ${nameColumn} = ?1 WHERE id = ?2`
+        ).bind(userInfo.nickname || "未知", currentUser.id).run();
+      }
+
+      return redirect("/profile?bound=success");
+    }
+
+    // ==========================================
+    // 分支 B: 正常第三方登录
+    // ==========================================
+    if (oauthRecord) {
+      // 已经绑定过了，直接登录
+      const sid = await createSession(request, oauthRecord.user_id);
+      cookies.set("sid", sid, {
+        httpOnly: true,
+        secure: true,
+        path: "/",
+        domain: env?.PUBLIC_DOMAIN,
+        maxAge: 60 * 60 * 24,
+      });
+      return redirect("/discover");
+    } else {
+      // 没绑定过，走自动注册流程
+      // 生成一个基于平台和随机数的用户名
+      const randomSuffix = Math.floor(100000 + Math.random() * 900000);
+      const newUsername = `${provider}_${randomSuffix}`;
+      
+      // 生成一个随机密码（因为第三方登录不需要密码，但数据库字段需要）
+      const randomPassword = crypto.randomUUID();
+      const passwordHash = await hashPassword(randomPassword);
+
+      // 创建新用户 (假设你的 createUser 支持 email 参数，这里留空)
+      const newUserId = await createUser(request, newUsername, passwordHash, null);
+
+      // 写入绑定表
+      await SITE_DB.prepare(
+        "INSERT INTO oauth_accounts (user_id, provider, provider_user_id) VALUES (?1, ?2, ?3)"
+      ).bind(newUserId, provider, userInfo.providerUserId).run();
+
+      // 更新第三方昵称
+      const nameColumn = `${provider}_name`;
+      await SITE_DB.prepare(
+        `UPDATE users SET ${nameColumn} = ?1 WHERE id = ?2`
+      ).bind(userInfo.nickname || "未知", newUserId).run();
+
+      // 激活账号（第三方注册默认视为邮箱已验证，直接激活）
+      await SITE_DB.prepare(
+        "UPDATE users SET is_active = 1, email_verified = 1 WHERE id = ?1"
+      ).bind(newUserId).run();
+
+      // 自动登录
+      const sid = await createSession(request, newUserId);
+      cookies.set("sid", sid, {
+        httpOnly: true,
+        secure: true,
+        path: "/",
+        domain: env?.PUBLIC_DOMAIN,
+        maxAge: 60 * 60 * 24,
+      });
+
+      // 跳到资料页，提示用户完善资料
+      return redirect("/profile?registered=oauth");
+    }
+
+  } catch (err: any) {
+    console.error("OAuth 回调失败", err);
+    return redirect(`/login?error=${encodeURIComponent(err.message || "oauth_callback_failed")}`);
+  }
+};

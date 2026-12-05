@@ -13,18 +13,11 @@ export const post: APIRoute = async ({ request, locals, redirect }) => {
   const getNum = (key: string) => parseInt(form.get(key)?.toString() || "0", 10);
 
   await updateProfile(request, username, {
-    nickname: get("nickname"),
-    gender: get("gender"),
-    birthdate: get("birthdate"),
-    location: get("location"),
-    bio: get("bio"),
-    interests: get("interests"),
-    privacy_nickname: getNum("privacy_nickname"),
-    privacy_location: getNum("privacy_location"),
-    privacy_bio: getNum("privacy_bio"),
-    privacy_interests: getNum("privacy_interests"),
-    privacy_avatar: getNum("privacy_avatar"),
-    privacy_birthdate: getNum("privacy_birthdate"), // 接收生日隐私设置
+    // ... 原有的 nickname, gender 等
+    privacy_wechat: getNum("privacy_wechat"),
+    privacy_weibo: getNum("privacy_weibo"),
+    privacy_qq: getNum("privacy_qq"),
+    // 注意：updateProfile 的 SQL 也要加上这几个隐私字段的 UPDATE
   });
 
   return redirect("/profile?updated=1", 302);

@@ -188,6 +188,12 @@ export interface UserProfile {
   privacy_interests: number;
   privacy_avatar: number;
   privacy_birthdate: number; // 新增
+  wechat_name: string | null;
+  weibo_name: string | null;
+  qq_name: string | null;
+  privacy_wechat: number;
+  privacy_weibo: number;
+  privacy_qq: number;
 }
 
 export async function getProfile(
@@ -509,6 +515,12 @@ export interface PublicProfile {
   privacy_interests: number;
   privacy_avatar: number;
   privacy_birthdate: number;
+  wechat_name: string | null;
+  weibo_name: string | null;
+  qq_name: string | null;
+  privacy_wechat: number;
+  privacy_weibo: number;
+  privacy_qq: number;
 }
 
 // 根据用户名获取公开资料（不包含密码等敏感信息）
@@ -682,6 +694,15 @@ export async function updateUserPassword(request: Request, userId: number, newHa
 // ============================================
 // 重置密码频控
 // ============================================
+
+export async function getUserOAuths(request: Request, username: string) {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const result = await SITE_DB.prepare(
+    "SELECT provider FROM oauth_accounts WHERE user_id = (SELECT id FROM users WHERE username = ?1)"
+  ).bind(username).all();
+  return result.results?.map((r: any) => r.provider) || [];
+}
 
 
 

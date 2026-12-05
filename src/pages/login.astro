@@ -71,5 +71,12 @@ if (verifyStatus === "missing") verifyMsg = "缺少验证令牌，请检查邮�
     <p class="mt-6 text-center text-sm text-gray-600">
       还没有账号？ <a href="/register" class="text-indigo-600 hover:underline font-medium">去注册</a>
     </p>
+  <div class="mt-6 border-t pt-6 text-center">
+  <p class="text-sm text-gray-500 mb-4">使用第三方账号快捷登录</p>
+  <div class="flex justify-center gap-4">
+    <a href="/api/auth/login?provider=weibo" class="text-sm text-red-600 hover:underline">微博</a>
+    <a href="/api/auth/login?provider=qq" class="text-sm text-blue-600 hover:underline">QQ</a>
+  </div>
+</div>
   </main>
 </Layout>
