@@ -1,87 +1,89 @@
 -- ============================================
--- 模板原有表（保留，不要改动结构）
+-- jiawo8 数据库结构（Cloudflare D1: site）
+-- 数据库 ID：23a9f105-5127-4e52-87f4-4b4237a9040e
+-- 更新日期：2026-12-05
+--
+-- 本文件内容与线上 sqlite_master 逐字对齐（唯一裁掉的是 Cloudflare 内置的 _cf_KV）。
+-- 全部使用 CREATE ... IF NOT EXISTS，不含 DROP TABLE：
+--   · 空库执行 → 建全表
+--   · 已有库执行 → 全部跳过，不动任何数据
 -- ============================================
 
-DROP TABLE IF EXISTS messages;
-CREATE TABLE IF NOT EXISTS messages (
-    message_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    email TEXT,
-    message TEXT,
-    time_created TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
 
-DROP TABLE IF EXISTS nonces;
-CREATE TABLE IF NOT EXISTS nonces (
-    nonce TEXT PRIMARY KEY,
-    expiration_timestamp INTEGER
-);
-
-DROP TABLE IF EXISTS reg_requests;
-CREATE TABLE IF NOT EXISTS reg_requests (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT,
-    message TEXT,
-    cred TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-DROP TABLE IF EXISTS creds;
-CREATE TABLE IF NOT EXISTS creds (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER,
-    cred TEXT,
-    FOREIGN KEY(user_id) REFERENCES users(id)
-);
-
--- users 表：保留模板原有结构，增加交友资料字段
-DROP TABLE IF EXISTS users;
+-- ---------- 用户 ----------
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT UNIQUE,
-    -- 交友资料字段
+    -- 交友资料
     nickname TEXT,
-    gender TEXT,
-    birthdate TEXT,
-    location TEXT,
+    gender TEXT,                          -- 注册时必填，之后不可改
+    birthdate TEXT,                       -- YYYY-MM-DD
+    location TEXT,                        -- "中国 江苏省 苏州市 姑苏区"
     bio TEXT,
-    interests TEXT,
+    interests TEXT,                       -- 英文逗号分隔
     avatar_url TEXT,
     is_active INTEGER DEFAULT 1,
     last_seen TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-DROP TABLE IF EXISTS sessions;
-CREATE TABLE sessions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id TEXT,
-    user_id INTEGER,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    expires_at TIMESTAMP,
-    FOREIGN KEY(user_id) REFERENCES users(id)
+    -- 账号
+    password_hash TEXT,
+    last_avatar_update TIMESTAMP,
+    email TEXT,
+    email_verified INTEGER DEFAULT 0,
+    verification_token TEXT,
+    token_expires_at TIMESTAMP,
+    last_verification_sent_at TIMESTAMP,
+    reset_token TEXT,
+    reset_expires_at TIMESTAMP,
+    last_reset_sent_at TIMESTAMP,
+    -- 资料可见性：0=所有人 1=仅自己 2=仅配对的人
+    privacy_nickname INTEGER DEFAULT 0,
+    privacy_location INTEGER DEFAULT 0,
+    privacy_bio INTEGER DEFAULT 0,
+    privacy_interests INTEGER DEFAULT 0,
+    privacy_avatar INTEGER DEFAULT 0,
+    privacy_birthdate INTEGER DEFAULT 0,
+    privacy_wechat INTEGER DEFAULT 0,
+    privacy_weibo INTEGER DEFAULT 0,
+    privacy_qq INTEGER DEFAULT 0,
+    -- 第三方账号展示名
+    wechat_name TEXT,
+    weibo_name TEXT,
+    qq_name TEXT,
+    -- 第三方抓取的完整资料 JSON：{ "weibo": {...}, "qq": {...} }
+    oauth_profile TEXT
 );
 
-DROP TABLE IF EXISTS notes;
-CREATE TABLE notes (
+
+-- ---------- 第三方账号绑定关系 ----------
+CREATE TABLE IF NOT EXISTS oauth_accounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    content TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    user_id INTEGER NOT NULL,
+    provider TEXT NOT NULL,               -- weibo / qq / wechat
+    provider_user_id TEXT NOT NULL,       -- 微博 uid / QQ openid
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (provider, provider_user_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-DROP TABLE IF EXISTS featured_posts;
-CREATE TABLE featured_posts (
+
+-- ---------- 配对关系 ----------
+CREATE TABLE IF NOT EXISTS matches (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT,
-    url TEXT,
-    created_at DATE
+    user_a INTEGER NOT NULL,              -- 恒为较小的 user id
+    user_b INTEGER NOT NULL,              -- 恒为较大的 user id
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CHECK (user_a < user_b),
+    UNIQUE (user_a, user_b),
+    FOREIGN KEY (user_a) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_b) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- ============================================
--- 新增交友表（注意：user_id 都是 INTEGER）
--- ============================================
+CREATE INDEX IF NOT EXISTS idx_matches_user_a ON matches (user_a);
+CREATE INDEX IF NOT EXISTS idx_matches_user_b ON matches (user_b);
 
--- likes：记录喜欢/跳过
-DROP TABLE IF EXISTS likes;
+
+-- ---------- 喜欢 / 跳过 ----------
 CREATE TABLE IF NOT EXISTS likes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -94,37 +96,88 @@ CREATE TABLE IF NOT EXISTS likes (
     CHECK (user_id <> target_user_id)
 );
 
--- matches：互相喜欢后的配对
-DROP TABLE IF EXISTS matches;
-CREATE TABLE IF NOT EXISTS matches (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_a INTEGER NOT NULL,
-    user_b INTEGER NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CHECK (user_a < user_b),
-    UNIQUE (user_a, user_b),
-    FOREIGN KEY (user_a) REFERENCES users(id) ON DELETE CASCADE,
-    FOREIGN KEY (user_b) REFERENCES users(id) ON DELETE CASCADE
-);
+CREATE INDEX IF NOT EXISTS idx_likes_user ON likes (user_id, action);
+CREATE INDEX IF NOT EXISTS idx_likes_target ON likes (target_user_id, action);
 
--- chat_messages：配对后的聊天消息（注意与模板的 messages 表区分）
-DROP TABLE IF EXISTS chat_messages;
+
+-- ---------- 配对后聊天 ----------
 CREATE TABLE IF NOT EXISTS chat_messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     match_id INTEGER NOT NULL,
     sender_id INTEGER NOT NULL,
     content TEXT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    deleted_at TIMESTAMP,
+    deleted_at TIMESTAMP,                 -- 非 NULL 表示已删除，查询时过滤
     FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
     FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- ============================================
--- 索引
--- ============================================
-CREATE INDEX IF NOT EXISTS idx_likes_target ON likes (target_user_id, action);
-CREATE INDEX IF NOT EXISTS idx_likes_user ON likes (user_id, action);
 CREATE INDEX IF NOT EXISTS idx_chat_messages_match ON chat_messages (match_id, created_at);
-CREATE INDEX IF NOT EXISTS idx_matches_user_a ON matches (user_a);
-CREATE INDEX IF NOT EXISTS idx_matches_user_b ON matches (user_b);
+
+
+-- ---------- 登录会话 ----------
+CREATE TABLE IF NOT EXISTS sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT,
+    user_id INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+
+-- ---------- 邮件发送日志（60 秒频控） ----------
+CREATE TABLE IF NOT EXISTS email_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT,
+    action TEXT,
+    sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- ---------- 一次性 nonce ----------
+CREATE TABLE IF NOT EXISTS nonces (
+    nonce TEXT PRIMARY KEY,
+    expiration_timestamp INTEGER
+);
+
+
+-- ---------- 留言板 ----------
+CREATE TABLE IF NOT EXISTS messages (
+    message_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT,
+    message TEXT,
+    time_created TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    nickname TEXT,
+    is_featured INTEGER DEFAULT 0
+);
+
+
+-- ---------- 模板遗留表（代码里仍有引用，保留） ----------
+CREATE TABLE IF NOT EXISTS creds (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    cred TEXT,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS reg_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT,
+    message TEXT,
+    cred TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    content TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS featured_posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT,
+    url TEXT,
+    created_at DATE
+);

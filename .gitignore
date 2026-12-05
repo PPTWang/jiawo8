@@ -22,3 +22,8 @@ pnpm-debug.log*
 
 # wrangler
 .wrangler/
+
+# 本地备份（含用户数据，绝不提交）
+backup-test.sql
+*.sql.gz
+backup/
