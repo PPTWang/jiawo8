@@ -4,24 +4,19 @@ import { getAuthUrl } from "../../../utils/oauth";
 
 export const get: APIRoute = async ({ request, cookies, redirect }) => {
   const url = new URL(request.url);
-  const provider = url.searchParams.get("provider");
-  const bind = url.searchParams.get("bind") === "true";
+  const provider = url.searchParams.get("provider"); // wechat, weibo, qq
+  const bind = url.searchParams.get("bind") === "true"; // 是否是为了绑定
 
   if (!provider) return redirect("/login");
 
   const runtime = getRuntime(request);
   const env = runtime?.env as Record<string, string> | undefined;
 
-  // 【调试代码】如果报错，直接在页面上列出你所有的环境变量名
+  // 动态获取对应平台的 CLIENT_ID
   const clientId = env?.[`${provider.toUpperCase()}_CLIENT_ID`];
   if (!clientId) {
-    const availableKeys = env ? Object.keys(env).join(", ") : "未找到 env 对象";
-    return new Response(`未配置 ${provider} 的 CLIENT_ID。\n\n当前 Worker 读到的环境变量有：\n${availableKeys}`, { status: 500 });
+    return new Response(`未配置 ${provider} 的 CLIENT_ID`, { status: 500 });
   }
-
-  // 后面的重定向代码保持不变...
-  // ...
-};
 
   const redirectUri = `https://${env?.PUBLIC_DOMAIN || "jiawo8.com"}/api/auth/callback`;
   

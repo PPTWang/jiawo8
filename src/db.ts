@@ -205,7 +205,9 @@ export async function getProfile(
   const query = `
   SELECT id, username, nickname, gender, birthdate, location,
          bio, interests, avatar_url, is_active, last_seen, created_at,
-         privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate
+         privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate, privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,
+         wechat_name, weibo_name, qq_name,
+         privacy_wechat, privacy_weibo, privacy_qq
   FROM users
   WHERE username = ?1`;
   const stmt = SITE_DB.prepare(query).bind(username);
@@ -229,6 +231,10 @@ export async function updateProfile(
     privacy_interests: number;
     privacy_avatar: number;
     privacy_birthdate: number; // 新增
+    privacy_wechat: number;
+    privacy_weibo: number;
+    privacy_qq: number;
+
   }
 ): Promise<void> {
   const runtime = getRuntime(request);
@@ -247,8 +253,12 @@ export async function updateProfile(
         privacy_interests = ?10,
         privacy_avatar = ?11,
         privacy_birthdate = ?12,
+        privacy_wechat = ?13,
+        privacy_weibo = ?14,
+        privacy_qq = ?15,
         last_seen = DATETIME('now')
-    WHERE username = ?13`;
+    WHERE username = ?16`;
+
   await SITE_DB.prepare(query)
     .bind(
       data.nickname, data.gender, data.birthdate, data.location, data.bio, data.interests,
@@ -533,7 +543,9 @@ export async function getPublicProfile(
   
   const query = `
     SELECT id, username, nickname, gender, birthdate, location, bio, interests, avatar_url, created_at,
-           privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate
+           privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,
+           wechat_name, weibo_name, qq_name,
+           privacy_wechat, privacy_weibo, privacy_qq
     FROM users
     WHERE username = ?1 AND is_active = 1
   `;
