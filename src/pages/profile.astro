@@ -193,38 +193,44 @@ const qqExtra = oauthProfiles.qq ?? null;
               <input name="interests" type="text" value={profile.interests ?? ""} placeholder="用逗号分隔" class="mt-2 w-full border rounded px-3 py-2" />
             </div>
 
-            <!-- 第三方账号展示与隐私 (如果有绑定的昵称) -->
+            <!-- 第三方账号展示与隐私：微博展示主页链接，QQ 展示昵称 -->
             {['weibo', 'qq'].map((pId) => {
               const pName = providers.find(x => x.id === pId)?.name;
               const dataName = (profile as any)[`${pId}_name`];
               const privacyVal = (profile as any)[`privacy_${pId}`];
-              
-              if (!dataName) return null; // 没绑定就不显示
+              const isWeibo = pId === 'weibo';
+              const weiboUrl = isWeibo ? (weiboExtra?.url || "") : "";
+
+              if (!dataName && !weiboUrl) return null; // 没绑定就不显示
 
               return (
                 <div class="bg-white p-4 rounded border">
                   <div class="flex justify-between items-center">
-                    <label class="block font-medium">{pName}昵称</label>
+                    <label class="block font-medium">{isWeibo ? "微博主页" : `${pName}昵称`}</label>
                     <select name={`privacy_${pId}`} class="text-sm border rounded px-2 py-1">
                       {privacyOptions.map(opt => (
                         <option value={opt.value} selected={String(privacyVal) === String(opt.value)}>{opt.label}</option>
                       ))}
                     </select>
                   </div>
-                  <input name={`${pId}_name`} type="text" value={dataName} readonly class="mt-2 w-full border rounded px-3 py-2 bg-gray-50 text-gray-500 cursor-not-allowed" title="通过绑定自动获取，不可修改" />
 
-                  {pId === "weibo" && weiboExtra && (
-                    <div class="mt-2 text-xs text-gray-500 space-y-1">
-                      {weiboExtra.url && (
-                        <p>微博主页：<a href={weiboExtra.url} target="_blank" rel="noopener" class="text-indigo-600 hover:underline">{String(weiboExtra.url).replace(/^https?:\/\//, "")}</a></p>
-                      )}
-                      {weiboExtra.avatar && (
-                        <button type="button" data-avatar-provider="weibo" class="text-indigo-600 hover:underline">用微博头像</button>
-                      )}
-                    </div>
+                  {isWeibo ? (
+                    weiboUrl ? (
+                      <p class="mt-2 text-sm break-all">
+                        <a href={weiboUrl} target="_blank" rel="noopener nofollow" class="text-indigo-600 hover:underline">{weiboUrl}</a>
+                      </p>
+                    ) : (
+                      <p class="mt-2 text-sm text-gray-400">还没同步到主页地址，解绑后重新绑定一次即可。</p>
+                    )
+                  ) : (
+                    <input name={`${pId}_name`} type="text" value={dataName} readonly class="mt-2 w-full border rounded px-3 py-2 bg-gray-50 text-gray-500 cursor-not-allowed" title="通过绑定自动获取，不可修改" />
                   )}
 
-                  {pId === "qq" && qqExtra && qqExtra.avatar && (
+                  {isWeibo && weiboExtra?.avatar && (
+                    <button type="button" data-avatar-provider="weibo" class="mt-2 text-xs text-indigo-600 hover:underline">用微博头像</button>
+                  )}
+
+                  {!isWeibo && qqExtra?.avatar && (
                     <button type="button" data-avatar-provider="qq" class="mt-2 text-xs text-indigo-600 hover:underline">用 QQ 头像</button>
                   )}
                 </div>

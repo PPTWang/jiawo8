@@ -126,6 +126,22 @@ const shareTitle = `推荐给你一个有趣的人：${displayProfile.display_na
               <p class="text-gray-400 italic">还没有填写兴趣爱好。</p>
             )}
           </div>
+
+                    {((displayProfile as any).weibo_url || displayProfile.qq_name) && (
+            <div>
+              <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-2">社交账号</h2>
+              <div class="space-y-1 text-sm text-gray-700">
+                {(displayProfile as any).weibo_url && (
+                  <p class="break-all">
+                    微博：<a href={(displayProfile as any).weibo_url} target="_blank" rel="noopener nofollow" class="text-indigo-600 hover:underline">{(displayProfile as any).weibo_url}</a>
+                  </p>
+                )}
+                {displayProfile.qq_name && <p>QQ：{displayProfile.qq_name}</p>}
+              </div>
+            </div>
+          )}
+
+
         </div>
 
       </div>

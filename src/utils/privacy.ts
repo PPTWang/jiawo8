@@ -30,6 +30,19 @@ export function processPrivacy(
   if (!canSee(privacy.privacy_wechat)) result.wechat_name = null;
   if (!canSee(privacy.privacy_weibo)) result.weibo_name = null;
   if (!canSee(privacy.privacy_qq)) result.qq_name = null;
+  
+  // 3.1 微博主页链接：同样受 privacy_weibo 控制
+  result.weibo_url = null;
+  try {
+    const rawOauth = (data as any)?.oauth_profile;
+    const parsed = rawOauth ? JSON.parse(rawOauth) : null;
+    const url = parsed?.weibo?.url;
+    if (url && canSee(privacy.privacy_weibo)) result.weibo_url = String(url);
+  } catch {
+    result.weibo_url = null;
+  }
+  // 整个 oauth_profile 不能带到页面上（里面还有简介、所在地、头像地址）
+  delete (result as any).oauth_profile;
 
   // 4. 出生日期特殊处理：年份强制可见，完整月日看权限
   if (result.birthdate) {

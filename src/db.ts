@@ -539,7 +539,9 @@ export interface PublicProfile {
   privacy_wechat: number;
   privacy_weibo: number;
   privacy_qq: number;
+  oauth_profile: string | null;
 }
+
 
 // 根据用户名获取公开资料（不包含密码等敏感信息）
 export async function getPublicProfile(
@@ -553,7 +555,10 @@ export async function getPublicProfile(
     SELECT id, username, nickname, gender, birthdate, location, bio, interests, avatar_url, created_at,
            privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,
            wechat_name, weibo_name, qq_name,
-           privacy_wechat, privacy_weibo, privacy_qq
+           privacy_wechat, privacy_weibo, privacy_qq,
+           wechat_name, weibo_name, qq_name,
+           privacy_wechat, privacy_weibo, privacy_qq,
+           oauth_profile
     FROM users
     WHERE username = ?1 AND is_active = 1
   `;

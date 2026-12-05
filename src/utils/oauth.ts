@@ -105,9 +105,16 @@ export async function handleCallback(provider: string, code: string, clientId: s
       throw new Error("微博授权没有返回 uid，请重新授权一次");
     }
 
-    const homepage = userData.profile_url
-      ? `https://${String(userData.profile_url).replace(/^https?:\/\//, "")}`
+    // profile_url 可能是 "weibo.com/abc"、"abc" 或完整地址，统一补成完整链接
+    const rawProfileUrl = userData.profile_url ? String(userData.profile_url).trim() : "";
+    const homepage = rawProfileUrl
+      ? (/^https?:\/\//i.test(rawProfileUrl)
+          ? rawProfileUrl
+          : rawProfileUrl.includes(".")
+            ? `https://${rawProfileUrl}`
+            : `https://weibo.com/${rawProfileUrl.replace(/^\/+/, "")}`)
       : `https://weibo.com/u/${uid}`;
+
 
     return {
       providerUserId: uid,

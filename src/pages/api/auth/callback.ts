@@ -4,6 +4,40 @@ import { handleCallback } from "../../../utils/oauth";
 import { createSession, createUser, getUserByUsername } from "../../../db";
 import { hashPassword } from "../../../utils/auth";
 
+// 把第三方返回的资料（微博主页/简介/所在地、QQ 性别省市等）合并写进 users.oauth_profile
+async function saveOauthProfile(
+  db: D1Database,
+  userId: number,
+  provider: string,
+  userInfo: { profile?: unknown }
+) {
+  if (!userInfo?.profile) return;
+  try {
+    const row = await db
+      .prepare("SELECT oauth_profile FROM users WHERE id = ?1")
+      .bind(userId)
+      .first<{ oauth_profile: string | null }>();
+
+    let all: Record<string, unknown> = {};
+    if (row?.oauth_profile) {
+      try {
+        all = JSON.parse(row.oauth_profile);
+      } catch {
+        all = {};
+      }
+    }
+    all[provider] = userInfo.profile;
+
+    await db
+      .prepare("UPDATE users SET oauth_profile = ?1 WHERE id = ?2")
+      .bind(JSON.stringify(all), userId)
+      .run();
+  } catch (err) {
+    // 数据库还没加 oauth_profile 字段时，别让整个绑定流程失败
+    console.error("保存第三方资料失败", err);
+  }
+}
+
 export const get: APIRoute = async ({ request, cookies, redirect, locals }) => {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
@@ -55,14 +89,14 @@ export const get: APIRoute = async ({ request, cookies, redirect, locals }) => {
         return redirect("/login"); // 如果未登录，拒绝绑定
       }
 
-      // 检查这个第三方账号是否已经被别人绑定了
-      if (oauthRecord) {
-        return redirect("/profile?error=already_bound_by_other");
-      }
-
       // 获取当前用户 ID
       const currentUser = await SITE_DB.prepare("SELECT id FROM users WHERE username = ?1")
         .bind(currentUsername).first<{ id: number }>();
+
+      // 别人占用了才拒绝；自己已经绑过的允许重绑一次，用来刷新抓取到的资料
+      if (oauthRecord && currentUser && oauthRecord.user_id !== currentUser.id) {
+        return redirect("/profile?error=already_bound_by_other");
+      }
 
       if (currentUser) {
         // 写入绑定表
@@ -75,6 +109,9 @@ export const get: APIRoute = async ({ request, cookies, redirect, locals }) => {
         await SITE_DB.prepare(
           `UPDATE users SET ${nameColumn} = ?1 WHERE id = ?2`
         ).bind(userInfo.nickname || "未知", currentUser.id).run();
+
+        // 额外资料（微博主页/简介/所在地、QQ 性别省市）
+        await saveOauthProfile(SITE_DB, currentUser.id, provider, userInfo);
       }
 
       return redirect("/profile?bound=success");
@@ -117,6 +154,9 @@ export const get: APIRoute = async ({ request, cookies, redirect, locals }) => {
       await SITE_DB.prepare(
         `UPDATE users SET ${nameColumn} = ?1 WHERE id = ?2`
       ).bind(userInfo.nickname || "未知", newUserId).run();
+
+      // 额外资料（微博主页/简介/所在地、QQ 性别省市）
+      await saveOauthProfile(SITE_DB, newUserId, provider, userInfo);
 
       // 激活账号（第三方注册默认视为邮箱已验证，直接激活）
       await SITE_DB.prepare(
