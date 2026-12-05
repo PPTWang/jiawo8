@@ -196,6 +196,10 @@ export interface UserProfile {
   privacy_wechat: number;
   privacy_weibo: number;
   privacy_qq: number;
+  privacy_wechat: number;
+  privacy_weibo: number;
+  privacy_qq: number;
+  oauth_profile: string | null; // 第三方资料 JSON：{ weibo: {...}, qq: {...} }
 }
 
 export async function getProfile(
@@ -209,14 +213,15 @@ export async function getProfile(
          bio, interests, avatar_url, is_active, last_seen, created_at,
          privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,
          wechat_name, weibo_name, qq_name,
-         privacy_wechat, privacy_weibo, privacy_qq
-
+         privacy_wechat, privacy_weibo, privacy_qq,
+         oauth_profile
   FROM users
   WHERE username = ?1`;
   const stmt = SITE_DB.prepare(query).bind(username);
   const row = await stmt.first<UserProfile>();
   return row ?? null;
 }
+
 
 export async function updateProfile(
   request: Request,
