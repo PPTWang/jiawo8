@@ -1,4 +1,6 @@
 import { maskSensitive } from "./filter";
+import { normalizeWeiboUrl } from "./weibo";
+
 
 export function processPrivacy(
   data: any, 
@@ -37,7 +39,7 @@ export function processPrivacy(
     const rawOauth = (data as any)?.oauth_profile;
     const parsed = rawOauth ? JSON.parse(rawOauth) : null;
     const url = parsed?.weibo?.url;
-    if (url && canSee(privacy.privacy_weibo)) result.weibo_url = String(url);
+    if (url && canSee(privacy.privacy_weibo)) result.weibo_url = normalizeWeiboUrl(String(url));
   } catch {
     result.weibo_url = null;
   }

@@ -1,7 +1,8 @@
 ---
+import { getProfile, getUserOAuths } from "../db";
+import { normalizeWeiboUrl } from "../utils/weibo";
 import Header from "../components/Header.astro";
 import Layout from "../layouts/Layout.astro";
-import { getProfile, getUserOAuths } from "../db";
 
 const username = Astro.locals.username;
 const profile = username ? await getProfile(Astro.request, username) : null;
@@ -40,6 +41,9 @@ try {
   oauthProfiles = {};
 }
 const weiboExtra = oauthProfiles.weibo ?? null;
+// 老数据里可能存成了 "https://abc/" 这种，展示前统一纠正
+const weiboHomepage = normalizeWeiboUrl(weiboExtra?.url || "");
+
 const qqExtra = oauthProfiles.qq ?? null;
 ---
 
@@ -199,7 +203,7 @@ const qqExtra = oauthProfiles.qq ?? null;
               const dataName = (profile as any)[`${pId}_name`];
               const privacyVal = (profile as any)[`privacy_${pId}`];
               const isWeibo = pId === 'weibo';
-              const weiboUrl = isWeibo ? (weiboExtra?.url || "") : "";
+              const weiboUrl = isWeibo ? weiboHomepage : "";
 
               if (!dataName && !weiboUrl) return null; // 没绑定就不显示
 
