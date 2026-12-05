@@ -19,11 +19,11 @@ export const get: APIRoute = async ({ request, cookies, redirect }) => {
   }
 
   const redirectUri = `https://${env?.PUBLIC_DOMAIN || "jiawo8.com"}/api/auth/callback`;
-  
+
   // 生成 state (用于防 CSRF 和记录绑定状态)
   const stateObj = { provider, bind, nonce: crypto.randomUUID() };
   const stateStr = btoa(JSON.stringify(stateObj));
-  
+
   // 把 state 存入 cookie
   cookies.set("oauth_state", stateStr, {
     path: "/",
