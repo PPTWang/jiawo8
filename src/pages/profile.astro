@@ -31,6 +31,16 @@ const providers = [
   { id: 'weibo', name: '微博', color: 'bg-red-500' },
   { id: 'qq', name: 'QQ', color: 'bg-blue-500' }
 ];
+
+// 绑定第三方时抓取到的资料：{ weibo: {...}, qq: {...} }
+let oauthProfiles: Record<string, any> = {};
+try {
+  oauthProfiles = profile?.oauth_profile ? JSON.parse(profile.oauth_profile) : {};
+} catch {
+  oauthProfiles = {};
+}
+const weiboExtra = oauthProfiles.weibo ?? null;
+const qqExtra = oauthProfiles.qq ?? null;
 ---
 
 <Layout title="我的资料">
@@ -70,6 +80,7 @@ const providers = [
           <!-- 账号绑定模块 -->
           <div class="mb-6 bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
             <h2 class="font-bold text-gray-800 mb-3">第三方账号绑定</h2>
+            <p class="text-xs text-gray-500 mb-3 -mt-2">绑定后会自动读取并保存资料：微博取昵称、主页、简介、所在地和头像，QQ 取昵称、性别、地区和头像（QQ 号腾讯不对外提供）。资料页只展示微博主页和 QQ 昵称，头像可一键设为本站头像。</p>
             <div class="flex flex-wrap gap-4">
               {providers.map(p => {
                 const isBound = boundProviders.includes(p.id);
@@ -183,6 +194,25 @@ const providers = [
             </div>
 
             <!-- 第三方账号展示与隐私 (如果有绑定的昵称) -->
+            {['weibo', 'qq'].map((pId) => {
+              const pName = providers.find(x => x.id === pId)?.name;
+              const dataName = (profile as any)[`${pId}_name`];
+              const privacyVal = (profile as any)[`privacy_${pId}`];
+              
+              if (!dataName) return null; // 没绑定就不显示
+
+              return (
+                <div class="bg-white p-4 rounded border">
+                  <div class="flex justify-between items-center">
+                    <label class="block font-medium">{pName}昵称</label>
+                    <select name={`privacy_${pId}`} class="text-sm border rounded px-2 py-1">
+                      {privacyOptions.map(opt => (
+                        <option value={opt.value} selected={String(privacyVal) === String(opt.value)}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <input name={`${pId}_name`} type="text" value={dataName} readonly class="mt-2 w-full border rounded px-3 py-2 bg-gray-50 text-gray-500 cursor-not-allowed" title="通过绑定自动获取，不可修改" />
+
                   {pId === "weibo" && weiboExtra && (
                     <div class="mt-2 text-xs text-gray-500 space-y-1">
                       {weiboExtra.url && (
@@ -197,19 +227,6 @@ const providers = [
                   {pId === "qq" && qqExtra && qqExtra.avatar && (
                     <button type="button" data-avatar-provider="qq" class="mt-2 text-xs text-indigo-600 hover:underline">用 QQ 头像</button>
                   )}
-
-
-              return (
-                <div class="bg-white p-4 rounded border">
-                  <div class="flex justify-between items-center">
-                    <label class="block font-medium">{pName}昵称</label>
-                    <select name={`privacy_${pId}`} class="text-sm border rounded px-2 py-1">
-                      {privacyOptions.map(opt => (
-                        <option value={opt.value} selected={String(privacyVal) === String(opt.value)}>{opt.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <input name={`${pId}_name`} type="text" value={dataName} readonly class="mt-2 w-full border rounded px-3 py-2 bg-gray-50 text-gray-500 cursor-not-allowed" title="通过绑定自动获取，不可修改" />
                 </div>
               );
             })}
@@ -332,6 +349,7 @@ const providers = [
 
     districtSel.addEventListener("change", sync);
   })();
+
   // 一键使用微博 / QQ 头像
   (function () {
     document.querySelectorAll("[data-avatar-provider]").forEach(function (btn) {
@@ -361,6 +379,4 @@ const providers = [
       });
     });
   })();
-
-
 </script>
