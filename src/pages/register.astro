@@ -9,6 +9,7 @@ const unverifiedEmail = params.get("email"); // 获取未激活的邮箱
 let errorMsg = "";
 let showResendLink = false;
 
+if (errorCode === "gender") errorMsg = "请选择性别（男 / 女）。";
 if (errorCode === "invalid") errorMsg = "输入无效，密码至少需要6位，且必须填写邮箱。";
 if (errorCode === "taken") errorMsg = "该用户名已被占用，请换一个。";
 if (errorCode === "email_taken") errorMsg = "该邮箱已被注册并激活，请直接登录或使用其他邮箱。";
@@ -44,6 +45,21 @@ if (errorCode === "email_unverified") {
         <label class="block font-medium mb-1 text-gray-700">用户名</label>
         <input type="text" name="username" required class="w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
       </div>
+      <div>
+      <label class="block font-medium mb-1 text-gray-700">性别</label>
+      <div class="flex gap-6 py-1">
+      <label class="flex items-center gap-2 cursor-pointer">
+      <input type="radio" name="gender" value="male" required class="text-indigo-600 focus:ring-indigo-500" />
+      <span>男</span>
+      </label>
+      <label class="flex items-center gap-2 cursor-pointer">
+      <input type="radio" name="gender" value="female" required class="text-indigo-600 focus:ring-indigo-500" />
+      <span>女</span>
+      </label>
+      </div>
+      <p class="text-xs text-gray-500 mt-1">性别一经选择不可修改，请确认后再提交。</p>
+      </div>
+
       <div>
         <label class="block font-medium mb-1 text-gray-700">邮箱</label>
         <input type="email" name="email" required placeholder="用于接收验证邮件" class="w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />

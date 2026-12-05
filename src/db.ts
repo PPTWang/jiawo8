@@ -148,15 +148,17 @@ export async function createUser(
   request: Request,
   username: string,
   passwordHash: string,
-  email: string | null = null // 增加 email 参数
+  email: string | null = null, // 增加 email 参数
+  gender: string | null = null // 新增：注册时确定的性别，之后不再改变
 ): Promise<number> {
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  
+
   // 修改 SQL 语句，插入 email，并默认未验证
   const result = await SITE_DB.prepare(
-    "INSERT INTO users (username, password_hash, email, email_verified, is_active) VALUES (?1, ?2, ?3, 0, 0) RETURNING id"
-  ).bind(username, passwordHash, email).first<{ id: number }>();
+    "INSERT INTO users (username, password_hash, email, email_verified, is_active, gender) VALUES (?1, ?2, ?3, 0, 0, ?4) RETURNING id"
+  ).bind(username, passwordHash, email, gender).first<{ id: number }>();
+
   
   if (!result) throw new Error("Failed to create user");
   return result.id;
@@ -205,9 +207,10 @@ export async function getProfile(
   const query = `
   SELECT id, username, nickname, gender, birthdate, location,
          bio, interests, avatar_url, is_active, last_seen, created_at,
-         privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate, privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,
+         privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,
          wechat_name, weibo_name, qq_name,
          privacy_wechat, privacy_weibo, privacy_qq
+
   FROM users
   WHERE username = ?1`;
   const stmt = SITE_DB.prepare(query).bind(username);
@@ -234,7 +237,6 @@ export async function updateProfile(
     privacy_wechat: number;
     privacy_weibo: number;
     privacy_qq: number;
-
   }
 ): Promise<void> {
   const runtime = getRuntime(request);
@@ -258,15 +260,16 @@ export async function updateProfile(
         privacy_qq = ?15,
         last_seen = DATETIME('now')
     WHERE username = ?16`;
-
   await SITE_DB.prepare(query)
     .bind(
       data.nickname, data.gender, data.birthdate, data.location, data.bio, data.interests,
       data.privacy_nickname, data.privacy_location, data.privacy_bio, data.privacy_interests, data.privacy_avatar, data.privacy_birthdate,
+      data.privacy_wechat, data.privacy_weibo, data.privacy_qq,
       username
     )
     .run();
 }
+
 
 // ============================================
 // 发现与匹配逻辑

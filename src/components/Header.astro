@@ -42,8 +42,9 @@ const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE_TITLECASE || "遇见有
                             </li>
                         ) : null}
                         <li>
-                            <a href="/logout" class="bg-indigo-600 px-3 py-1 rounded hover:bg-indigo-700 text-white">退出登录</a>
+                        <button type="button" class="js-logout bg-indigo-600 px-3 py-1 rounded hover:bg-indigo-700 text-white cursor-pointer">退出登录</button>
                         </li>
+
                     </>
                 ) : (
                     <>
@@ -59,3 +60,28 @@ const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE_TITLECASE || "遇见有
         </ul>
     </nav>
 </header>
+
+<script>
+    // 点“退出登录”立即注销，不再跳转 /logout 页面
+    document.querySelectorAll(".js-logout").forEach((btn) => {
+        btn.addEventListener("click", async (event) => {
+            event.preventDefault();
+            if (btn.dataset.busy === "1") return;
+            btn.dataset.busy = "1";
+            btn.textContent = "退出中…";
+
+            try {
+                await fetch("/api/logout", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: "{}",
+                    credentials: "same-origin",
+                });
+            } catch (e) {
+                // 网络异常也继续跳走，cookie 失效后服务端会话即不可用
+            }
+
+            window.location.href = "/";
+        });
+    });
+</script>

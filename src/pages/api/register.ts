@@ -13,9 +13,15 @@ export const post: APIRoute = async ({ request }) => {
   const username = form.get("username")?.toString().trim();
   const password = form.get("password")?.toString();
   const email = form.get("email")?.toString().trim();
+  const gender = form.get("gender")?.toString().trim();
 
   if (!username || !password || password.length < 6 || !email) {
     return new Response(null, { status: 302, headers: { Location: "/register?error=invalid" } });
+  }
+
+  // 性别注册后不可修改，这里必须严格限定为 male / female
+  if (gender !== "male" && gender !== "female") {
+    return new Response(null, { status: 302, headers: { Location: "/register?error=gender" } });
   }
 
   const existingUser = await getUserByUsername(request, username);
@@ -33,7 +39,7 @@ export const post: APIRoute = async ({ request }) => {
   }
 
   const hash = await hashPassword(password);
-  const userId = await createUser(request, username, hash, email); 
+  const userId = await createUser(request, username, hash, email, gender); 
 
   const token = crypto.randomUUID();
   await setVerificationToken(request, userId, token);

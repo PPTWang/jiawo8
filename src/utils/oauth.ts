@@ -101,10 +101,22 @@ export async function handleCallback(provider: string, code: string, clientId: s
     const userData = await userRes.json();
 
     return {
-      providerUserId: String(tokenData.uid),
+      providerUserId: uid,
       nickname: userData.screen_name || userData.name || "微博用户",
       avatar: userData.profile_image_url || userData.avatar_large || null,
+      // 主页地址、简介、所在地、粉丝数都来自同一个 users/show 返回体，不需要额外权限
+      profile: {
+        url: homepage,
+        // 存原始头像地址，供“用微博头像”一键设置时下载
+        avatar: userData.avatar_large || userData.profile_image_url || "",
+        location: userData.location || "",
+        bio: userData.description || "",
+        followers: typeof userData.followers_count === "number" ? userData.followers_count : null,
+        statuses: typeof userData.statuses_count === "number" ? userData.statuses_count : null,
+        verified: !!userData.verified,
+      },
     };
+
   }
 
   // --- QQ 逻辑 ---
