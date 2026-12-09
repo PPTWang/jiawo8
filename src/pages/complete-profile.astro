@@ -1,0 +1,65 @@
+---
+import Header from "../components/Header.astro";
+import Layout from "../layouts/Layout.astro";
+import { getUserGender } from "../db";
+
+const username = Astro.locals.username;
+
+// 未登录直接回登录页
+if (!username) {
+  return Astro.redirect("/login");
+}
+
+// 已经有性别就不用停在这里了
+const gender = await getUserGender(Astro.request, username);
+if (gender === "male" || gender === "female") {
+  return Astro.redirect("/discover");
+}
+
+const error = Astro.url.searchParams.get("error");
+const invalid = error === "invalid";
+---
+<Layout title="补充性别">
+  <Header />
+  <main class="max-w-md mx-auto mt-10 p-6 bg-white rounded-lg shadow border border-gray-100">
+    <h1 class="text-2xl font-bold mb-2 text-center">还差一步</h1>
+    <p class="text-sm text-gray-600 text-center mb-6">
+      {username}，请选择你的性别。<br />
+      <span class="text-red-600">性别设置后不可修改</span>，它是配对的依据，请确认后再提交。
+    </p>
+
+    {invalid && (
+      <div class="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded px-3 py-2">
+        请选择一个性别后再提交。
+      </div>
+    )}
+
+    <form method="POST" action="/api/complete-profile" class="space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <label class="border rounded p-4 text-center cursor-pointer hover:border-indigo-500 hover:bg-indigo-50">
+          <input type="radio" name="gender" value="male" required class="mr-2 align-middle" />
+          <span class="align-middle font-medium">男</span>
+        </label>
+        <label class="border rounded p-4 text-center cursor-pointer hover:border-indigo-500 hover:bg-indigo-50">
+          <input type="radio" name="gender" value="female" required class="mr-2 align-middle" />
+          <span class="align-middle font-medium">女</span>
+        </label>
+      </div>
+
+      <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded hover:bg-indigo-700 transition-colors">
+        确认并进入
+      </button>
+    </form>
+
+    <p class="mt-4 text-center text-xs text-gray-500">
+      之后可以在个人资料页补充昵称、所在地、兴趣爱好等信息。
+    </p>
+  </main>
+</Layout>
+
+<style>
+  label:has(input:checked) {
+    border-color: #4f46e5;
+    background: #eef2ff;
+  }
+</style>

@@ -1,6 +1,8 @@
 import type { MiddlewareHandler } from "astro";
 import { userFromSession } from "./db";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
+import { userFromSession, getUserGender } from "./db";
+
 
 export const onRequest: MiddlewareHandler<Response> = async function onRequest(
   { cookies, locals, request, redirect },
@@ -61,6 +63,34 @@ export const onRequest: MiddlewareHandler<Response> = async function onRequest(
   if (pathname.startsWith(`/${adminPath}`) && username !== site_owner) {
     return new Response("404 Not Found", { status: 404 });
   }
+
+  // 5. 第三方注册的账号没有性别时，先强制补全（方案 A）
+  //    只拦"页面"请求，API 和静态资源放行，避免打断登录/绑定/回调等流程
+  const skipGenderGate =
+    !username ||
+    username === local_test_user ||
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/_astro/") ||
+    pathname.startsWith("/data/") ||
+    pathname.startsWith(`/${adminPath}`) ||
+    pathname === "/complete-profile" ||
+    pathname === "/favicon.ico" ||
+    pathname === "/robots.txt" ||
+    pathname === "/site.webmanifest" ||
+    pathname === "/logout";
+
+  if (!skipGenderGate) {
+    try {
+      const gender = await getUserGender(request, username as string);
+      if (gender !== "male" && gender !== "female") {
+        return new Response(null, { status: 302, headers: { Location: "/complete-profile" } });
+      }
+    } catch (err) {
+      // 查询失败时不要把人卡死，放行
+      console.error("性别校验失败", err);
+    }
+  }
+
 
   const response = await next();
   return response;

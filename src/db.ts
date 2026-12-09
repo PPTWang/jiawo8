@@ -729,5 +729,36 @@ export async function getUserOAuths(request: Request, username: string) {
   return result.results?.map((r: any) => r.provider) || [];
 }
 
+// ============================================
+// 第三方注册补全性别（方案 A）
+// ============================================
+
+// 只取性别，用于中间件拦截判断（比 getProfile 轻得多）
+export async function getUserGender(
+  request: Request,
+  username: string
+): Promise<string | null> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const row = await SITE_DB.prepare(
+    "SELECT gender FROM users WHERE username = ?1"
+  ).bind(username).first<{ gender: string | null }>();
+  return row?.gender ?? null;
+}
+
+// 补写性别：仅当当前为空时才写入，保证"一经设置不可修改"
+export async function setGenderIfEmpty(
+  request: Request,
+  username: string,
+  gender: "male" | "female"
+): Promise<boolean> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const res = await SITE_DB.prepare(
+    "UPDATE users SET gender = ?1 WHERE username = ?2 AND (gender IS NULL OR gender = '')"
+  ).bind(gender, username).run();
+  return (res.meta?.changes ?? 0) > 0;
+}
+
 
 

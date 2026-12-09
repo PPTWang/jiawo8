@@ -142,7 +142,8 @@ export const get: APIRoute = async ({ request, cookies, redirect, locals }) => {
       const passwordHash = await hashPassword(randomPassword);
 
       // 创建新用户 (假设你的 createUser 支持 email 参数，这里留空)
-      const newUserId = await createUser(request, newUsername, passwordHash, null);
+      const newUserId = await createUser(request, newUsername, passwordHash, null, null);
+
 
       // 写入绑定表
       await SITE_DB.prepare(
@@ -174,7 +175,9 @@ export const get: APIRoute = async ({ request, cookies, redirect, locals }) => {
       });
 
       // 跳到资料页，提示用户完善资料
-      return redirect("/profile?registered=oauth");
+      // 方案 A：第三方注册拿不到性别，先让用户补全，再进站
+      return redirect("/complete-profile?from=oauth");
+
     }
 
   } catch (err: any) {
