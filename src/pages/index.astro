@@ -59,7 +59,7 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
       ) : (
         <div class="cta-group">
           <p class="intro">
-            遇见有趣的人。没有密码，没有垃圾信息——只有真诚的连接。
+            遇见有趣的人。没有垃圾信息——只有真诚的连接。
           </p>
           <div class="cta-row">
             <a href="/register" class="btn btn-primary">立即开始</a>
@@ -67,51 +67,6 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
           </div>
         </div>
       )}
-    </section>
-
-    <!-- 特性介绍 -->
-    <section class="features">
-      <div class="feature">
-        <h3>极速登录</h3>
-        <p>使用账号密码安全登录，无需繁琐步骤。</p>
-      </div>
-      <div class="feature">
-        <h3>真实资料</h3>
-        <p>展示你的兴趣、简介以及你想寻找的那个人。</p>
-      </div>
-      <div class="feature">
-        <h3>隐私保护</h3>
-        <p>你的数据只属于你。只有互相匹配的人才能聊天。</p>
-      </div>
-    </section>
-
-    <!-- 意见反馈板块 -->
-    <section class="feedback-section">
-      <div class="feedback-header">
-        <h2>💡 网站建设意见箱</h2>
-        <p>您的建议是我们进步的动力！无论是功能需求还是发现的Bug，都欢迎在此留言。</p>
-      </div>
-
-      {contactStatus === "success" && <div class="alert success">感谢您的反馈！我们已经收到您的留言。</div>}
-      {contactStatus === "error" && <div class="alert error">提交失败，请检查网络或稍后再试。</div>}
-
-      <form method="POST" action="/api/contact" class="feedback-form">
-        <div class="input-group grid sm:grid-cols-2 gap-4">
-          <div>
-            <label>您的昵称 (选填)</label>
-            <input type="text" name="nickname" placeholder="不填则自动生成" />
-          </div>
-          <div>
-            <label>您的联系方式 (选填)</label>
-            <input type="email" name="email" placeholder="留下邮箱方便回复您" />
-          </div>
-        </div>
-        <div class="input-group">
-          <label>您的意见建议 <span class="text-red-500">*</span></label>
-          <textarea name="message" rows="4" required placeholder="请在这里写下您的想法..."></textarea>
-        </div>
-        <button type="submit" class="btn btn-primary w-full sm:w-auto">提交反馈</button>
-      </form>
     </section>
 
     <!-- 最新加入用户模块 -->
@@ -152,6 +107,35 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
         </div>
       </section>
     )}
+
+    <!-- 意见反馈板块 -->
+    <section class="feedback-section">
+      <div class="feedback-header">
+        <h2>💡 网站建设意见箱</h2>
+        <p>您的建议是我们进步的动力！无论是功能需求还是发现的Bug，都欢迎在此留言。</p>
+      </div>
+
+      {contactStatus === "success" && <div class="alert success">感谢您的反馈！我们已经收到您的留言。</div>}
+      {contactStatus === "error" && <div class="alert error">提交失败，请检查网络或稍后再试。</div>}
+
+      <form method="POST" action="/api/contact" class="feedback-form">
+        <div class="input-group grid sm:grid-cols-2 gap-4">
+          <div>
+            <label>您的昵称 (选填)</label>
+            <input type="text" name="nickname" placeholder="不填则自动生成" />
+          </div>
+          <div>
+            <label>您的联系方式 (选填)</label>
+            <input type="email" name="email" placeholder="留下邮箱方便回复您" />
+          </div>
+        </div>
+        <div class="input-group">
+          <label>您的意见建议 <span class="text-red-500">*</span></label>
+          <textarea name="message" rows="4" required placeholder="请在这里写下您的想法..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary w-full sm:w-auto">提交反馈</button>
+      </form>
+    </section>
   </main>
 </Layout>
 
