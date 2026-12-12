@@ -145,13 +145,14 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
   .promo-hero.weibo .big-btn { color: #e6162d; }
   .promo-hero.qq .big-btn { color: #0a7fc0; }
   .big-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.22); }
-  .big-btn.secondary {
+  /* 加 .promo-hero 前缀，压过上面 .promo-hero.weibo/.qq .big-btn 的品牌色 */
+  .promo-hero .big-btn.secondary {
     background: rgba(255, 255, 255, 0.2);
     color: #fff;
     box-shadow: none;
     border: 1px solid rgba(255, 255, 255, 0.6);
   }
-  .big-btn.secondary:hover { background: rgba(255, 255, 255, 0.3); }
+  .promo-hero .big-btn.secondary:hover { background: rgba(255, 255, 255, 0.3); }
 
   .hint { margin-top: 0.9rem; font-size: 0.85rem; opacity: 0.85; }
 
@@ -245,8 +246,8 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+</style>
 
-  
 <script>
   // 复制链接：优先用 Clipboard API，失败退回 execCommand
   document.querySelectorAll("[data-copy-link]").forEach(function (btn) {
@@ -288,5 +289,3 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
     });
   });
 </script>
-
-</style>
