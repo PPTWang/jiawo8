@@ -10,6 +10,14 @@ let matches = [];
 if (username) {
   matches = await getMatches(Astro.request, username);
 }
+
+// matched_at 是 SQLite 的 UTC 时间（"YYYY-MM-DD HH:MM:SS"），补上 Z 再按本地时区显示
+const fmtDate = (s: string) => {
+  if (!s) return "";
+  const iso = s.includes("T") ? s : s.replace(" ", "T") + "Z";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString();
+};
 ---
 
 <Layout title="我的配对">
@@ -21,31 +29,37 @@ if (username) {
           <p>请 <a href="/login" class="underline font-bold text-indigo-600">登录</a> 以查看您的配对。</p>
         </div>
       ) : (
-        <div class="max-w-2xl mx-auto">
-          <h1 class="text-2xl font-bold mb-6 text-center">我的配对</h1>
+        <div>
+          <h1 class="page-title">我的配对</h1>
 
           {matches.length > 0 ? (
-            <div class="grid gap-4 sm:grid-cols-2">
-              {matches.map((m) => (
-                <div class="bg-white rounded-lg shadow border border-gray-100 p-4 flex items-center gap-4 hover:shadow-md transition-shadow">
-                  <div class="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 text-xl font-bold flex-shrink-0">
-                    {m.nickname ? m.nickname.charAt(0).toUpperCase() : m.username.charAt(0).toUpperCase()}
-                  </div>
-                  <div class="flex-1">
-                    <h2 class="font-semibold text-lg">
+            <section class="matches">
+              <div class="user-grid">
+                {matches.map((m) => (
+                  <div class="user-card">
+                    <div class="avatar">
+                      {m.avatar_url ? (
+                        <img src={m.avatar_url} alt="avatar" loading="lazy" />
+                      ) : (
+                        (m.nickname || m.username).charAt(0).toUpperCase()
+                      )}
+                    </div>
+                    <h3>
                       <a href={`/user/${m.username}`} class="hover:underline hover:text-indigo-600">
-                      {maskSensitive(m.nickname || m.username)}
+                        {maskSensitive(m.nickname || m.username)}
                       </a>
-                    </h2>
-                    <p class="text-xs text-gray-400 mb-2">匹配于 {new Date(m.matched_at).toLocaleDateString()}</p>
-                    <!-- 下一步会接入聊天页面 -->
-                    <a href={`/chat/${m.match_id}`} class="inline-block bg-indigo-50 text-indigo-700 text-sm px-3 py-1 rounded hover:bg-indigo-100 transition-colors">
-                      发消息
-                    </a>
+                    </h3>
+                    {m.location && <p class="loc">📍 {maskSensitive(m.location)}</p>}
+                    {m.bio && <p class="bio">{maskSensitive(m.bio)}</p>}
+
+                    <div class="action">
+                      <a href={`/chat/${m.match_id}`} class="btn-add">发消息</a>
+                      <p class="since">配对于 {fmtDate(m.matched_at)}</p>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            </section>
           ) : (
             <div class="text-center py-12 bg-gray-50 rounded-lg border border-gray-100">
               <p class="text-gray-500 mb-4">你还没有任何配对。</p>
@@ -59,5 +73,21 @@ if (username) {
 </Layout>
 
 <style>
-  main { margin: auto; padding: 2rem 1.5rem; max-width: 64ch; }
+  main { margin: auto; padding: 2rem 1.5rem; max-width: 72ch; }
+
+  .page-title { font-size: 1.5rem; font-weight: 700; text-align: center; margin-bottom: 1.5rem; }
+
+  /* 与首页「最新加入」完全一致的卡片形式 */
+  .matches { margin: 0 0 3rem; }
+  .user-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
+  .user-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 1.25rem; text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .avatar { width: 64px; height: 64px; background: #e0e7ff; color: #4f46e5; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; margin-bottom: 0.75rem; overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .user-card h3 { font-weight: 600; font-size: 1.1rem; margin-bottom: 0.25rem; }
+  .user-card .loc { font-size: 0.8rem; color: #6b7280; margin-bottom: 0.5rem; }
+  .user-card .bio { font-size: 0.85rem; color: #4b5563; margin-bottom: 1rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .action { margin-top: auto; width: 100%; }
+  .btn-add { display: block; width: 100%; background: #4f46e5; color: white; text-align: center; text-decoration: none; padding: 0.4rem; border-radius: 6px; font-size: 0.9rem; font-weight: 500; border: none; cursor: pointer; transition: background 0.2s; }
+  .btn-add:hover { background: #4338ca; }
+  .user-card .since { font-size: 0.72rem; color: #9ca3af; margin-top: 0.5rem; }
 </style>

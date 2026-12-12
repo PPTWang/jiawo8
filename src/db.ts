@@ -365,8 +365,11 @@ export interface MatchedUser {
   username: string;
   nickname: string | null;
   avatar_url: string | null;
+  location: string | null;
+  bio: string | null;
   matched_at: string;
 }
+
 
 export async function getMatches(
   request: Request,
@@ -383,6 +386,8 @@ export async function getMatches(
       u.username,
       u.nickname,
       u.avatar_url,
+      u.location,
+      u.bio,
       m.created_at AS matched_at
     FROM matches m
     JOIN users u ON (
