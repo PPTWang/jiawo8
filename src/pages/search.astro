@@ -34,11 +34,17 @@ const weibo = weiboRaw === "yes" || weiboRaw === "no" ? weiboRaw : null;
 const qqRaw = q.get("qq");
 const qq = qqRaw === "yes" || qqRaw === "no" ? qqRaw : null;
 
+const province = (q.get("prov") || "").trim() || null;
+const city = (q.get("city") || "").trim() || null;
+const district = (q.get("dist") || "").trim() || null;
+
 const filters: SearchFilters = {
   gender,
   birthYearFrom: from,
   birthYearTo: to,
-  location: (q.get("location") || "").trim() || null,
+  province,
+  city,
+  district,
   interests: (q.get("interests") || "").trim() || null,
   weibo,
   qq,
@@ -48,7 +54,9 @@ const hasAny = !!(
   filters.gender ||
   filters.birthYearFrom !== null ||
   filters.birthYearTo !== null ||
-  filters.location ||
+  filters.province ||
+  filters.city ||
+  filters.district ||
   filters.interests ||
   filters.weibo ||
   filters.qq
@@ -140,17 +148,6 @@ const buildPageUrl = (p: number) => {
       </div>
 
       <div class="field">
-        <label for="location">所在地</label>
-        <input
-          id="location"
-          type="text"
-          name="location"
-          placeholder="省 / 市 / 区任一级，如 江苏、苏州、姑苏"
-          value={q.get("location") ?? ""}
-        />
-      </div>
-
-      <div class="field">
         <label for="interests">兴趣爱好</label>
         <input
           id="interests"
@@ -179,6 +176,22 @@ const buildPageUrl = (p: number) => {
         </select>
       </div>
 
+      <div class="field field-wide">
+        <label>所在地</label>
+        <div class="region-selects">
+          <select id="loc-prov" name="prov">
+            <option value="">省份 / 直辖市（不限）</option>
+          </select>
+          <select id="loc-city" name="city" disabled>
+            <option value="">城市（不限）</option>
+          </select>
+          <select id="loc-dist" name="dist" disabled>
+            <option value="">区 / 县（不限）</option>
+          </select>
+        </div>
+        <p class="hint">选到哪一级就按哪一级搜，例如只选「江苏省」也能搜出全省的人。</p>
+      </div>
+
       <div class="actions">
         <button type="submit" class="btn-search">搜索</button>
         <a href="/search" class="btn-reset">清空条件</a>
@@ -186,7 +199,12 @@ const buildPageUrl = (p: number) => {
     </form>
 
     {submitted && !hasAny && (
-      <p class="notice warn">请至少选择一项搜索条件。</p>
+      <div class="notice warn">
+        <p>请至少选择一项搜索条件。</p>
+        <p class="notice-sub">
+          还没想好搜什么？<a href="/matches" class="link">去配对页看看系统为你推荐的人 →</a>
+        </p>
+      </div>
     )}
 
     {submitted && hasAny && (
@@ -224,7 +242,8 @@ const buildPageUrl = (p: number) => {
                   </a>
                 </h3>
 
-                {(u.has_weibo || u.has_qq) && (
+                {/* 必须用 !! 转布尔：两个 0 会让表达式返回 0，页面上就多一行 "0" */}
+                {!!(u.has_weibo || u.has_qq) && (
                   <div class="badges">
                     {u.has_weibo ? <span class="badge weibo">微博</span> : null}
                     {u.has_qq ? <span class="badge qq">QQ</span> : null}
@@ -274,6 +293,71 @@ const buildPageUrl = (p: number) => {
   </main>
 </Layout>
 
+<script>
+  // 所在地三级联动：数据和「我的资料」页共用 /data/china-regions.json
+  (function () {
+    const provSel = document.getElementById("loc-prov");
+    const citySel = document.getElementById("loc-city");
+    const distSel = document.getElementById("loc-dist");
+    if (!provSel || !citySel || !distSel) return;
+
+    // 从 URL 取回上次选中的项，提交后下拉框还停在原处
+    const params = new URLSearchParams(location.search);
+    const wantProv = params.get("prov") || "";
+    const wantCity = params.get("city") || "";
+    const wantDist = params.get("dist") || "";
+
+    function fill(sel, items, placeholder) {
+      sel.innerHTML = "";
+      sel.appendChild(new Option(placeholder, ""));
+      items.forEach(function (name) {
+        sel.appendChild(new Option(name, name));
+      });
+      sel.disabled = items.length === 0;
+      if (items.length === 0) sel.value = "";
+    }
+
+    fetch("/data/china-regions.json")
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        fill(provSel, Object.keys(data), "省份 / 直辖市（不限）");
+
+        if (wantProv && data[wantProv]) {
+          provSel.value = wantProv;
+          fill(citySel, Object.keys(data[wantProv]), "城市（不限）");
+
+          if (wantCity && data[wantProv][wantCity]) {
+            citySel.value = wantCity;
+            fill(distSel, data[wantProv][wantCity], "区 / 县（不限）");
+            if (wantDist) distSel.value = wantDist;
+          }
+        }
+
+        provSel.addEventListener("change", function () {
+          const p = provSel.value;
+          const cities = p && data[p] ? Object.keys(data[p]) : [];
+          fill(citySel, cities, "城市（不限）");
+          fill(distSel, [], "区 / 县（不限）");
+        });
+
+        citySel.addEventListener("change", function () {
+          const p = provSel.value;
+          const c = citySel.value;
+          const dists = p && c && data[p] && data[p][c] ? data[p][c] : [];
+          fill(distSel, dists, "区 / 县（不限）");
+        });
+      })
+      .catch(function () {
+        provSel.innerHTML = "";
+        provSel.appendChild(new Option("地区数据加载失败，请刷新重试", ""));
+        provSel.disabled = true;
+      });
+  })();
+</script>
+
 <style>
   main { margin: auto; padding: 2rem 1.5rem 3rem; max-width: 78ch; }
 
@@ -291,6 +375,7 @@ const buildPageUrl = (p: number) => {
     gap: 1rem 1.25rem;
   }
   .field { display: flex; flex-direction: column; }
+  .field-wide { grid-column: 1 / -1; }
   .field label { font-size: 0.85rem; font-weight: 600; color: #374151; margin-bottom: 0.4rem; }
   .field input,
   .field select {
@@ -302,11 +387,16 @@ const buildPageUrl = (p: number) => {
     font-size: 0.9rem;
     background: #fff;
   }
+  .field select:disabled { background: #f3f4f6; color: #9ca3af; }
   .field input:focus,
   .field select:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15); }
 
   .year-range { display: flex; align-items: center; gap: 0.4rem; }
   .year-range .dash { color: #9ca3af; }
+
+  .region-selects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+  @media (max-width: 560px) { .region-selects { grid-template-columns: 1fr; } }
+  .hint { font-size: 0.75rem; color: #9ca3af; margin-top: 0.4rem; }
 
   .actions { grid-column: 1 / -1; display: flex; gap: 0.75rem; align-items: center; margin-top: 0.25rem; }
   .btn-search {
@@ -326,7 +416,15 @@ const buildPageUrl = (p: number) => {
   .btn-reset:hover { color: #374151; text-decoration: underline; }
 
   .notice { text-align: center; margin-top: 2rem; color: #6b7280; }
-  .notice.warn { color: #b45309; }
+  .notice.warn {
+    color: #b45309;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 10px;
+    padding: 1.1rem 1rem;
+    margin-top: 1.5rem;
+  }
+  .notice-sub { font-size: 0.85rem; color: #6b7280; margin-top: 0.5rem; }
   .link { color: #4f46e5; text-decoration: underline; }
 
   .results { margin-top: 2rem; }

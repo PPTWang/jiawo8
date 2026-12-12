@@ -20,6 +20,10 @@ const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE_TITLECASE || "遇见有
             <li>
                 <a href="/" class="text-gray-300 hover:text-white">首页</a>
             </li>
+            <!-- 搜索对所有人开放，未登录也放出来 -->
+            <li>
+                <a href="/search" class="text-gray-300 hover:text-white">搜索</a>
+            </li>
 
             {
                 data.username ? (
@@ -42,9 +46,8 @@ const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE_TITLECASE || "遇见有
                             </li>
                         ) : null}
                         <li>
-                        <button type="button" class="js-logout bg-indigo-600 px-3 py-1 rounded hover:bg-indigo-700 text-white cursor-pointer">退出登录</button>
+                            <button type="button" class="js-logout bg-indigo-600 px-3 py-1 rounded hover:bg-indigo-700 text-white cursor-pointer">退出登录</button>
                         </li>
-
                     </>
                 ) : (
                     <>

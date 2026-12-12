@@ -805,4 +805,144 @@ export async function getLatestOAuthMembers(
   return result.results || [];
 }
 
+// ============================================
+// 成员搜索
+// ============================================
+
+export interface SearchFilters {
+  gender: "male" | "female" | null;
+  birthYearFrom: number | null;
+  birthYearTo: number | null;
+  // 所在地按省 / 市 / 区三级分别匹配，任意一级都可以单独使用
+  province: string | null;
+  city: string | null;
+  district: string | null;
+  interests: string | null;
+  weibo: "yes" | "no" | null;
+  qq: "yes" | "no" | null;
+}
+
+
+export interface SearchUser {
+  id: number;
+  username: string;
+  nickname: string | null;
+  bio: string | null;
+  interests: string | null;
+  location: string | null;
+  birthdate: string | null;
+  avatar_url: string | null;
+  has_weibo: number;
+  has_qq: number;
+}
+
+// 根据条件拼 WHERE，searchUsers 和 countSearchUsers 共用，保证两边口径完全一致
+function buildSearchWhere(currentUsername: string | null, filters: SearchFilters) {
+  const where: string[] = ["u.is_active = 1", "u.email_verified = 1"];
+  const binds: (string | number)[] = [];
+
+  if (currentUsername) {
+    where.push("u.username != ?");
+    binds.push(currentUsername);
+  }
+
+  if (filters.gender) {
+    where.push("u.gender = ?");
+    binds.push(filters.gender);
+  }
+
+  if (filters.birthYearFrom !== null) {
+    where.push("u.birthdate IS NOT NULL AND u.birthdate <> '' AND CAST(substr(u.birthdate, 1, 4) AS INTEGER) >= ?");
+    binds.push(filters.birthYearFrom);
+  }
+
+  if (filters.birthYearTo !== null) {
+    where.push("u.birthdate IS NOT NULL AND u.birthdate <> '' AND CAST(substr(u.birthdate, 1, 4) AS INTEGER) <= ?");
+    binds.push(filters.birthYearTo);
+  }
+
+  // location 存的是「中国 江苏省 苏州市 姑苏区」这种空格拼接串，
+  // 因此省 / 市 / 区任意一级都能单独 LIKE 命中，选到哪一级就匹配到哪一级
+  if (filters.province) {
+    where.push("u.location LIKE ?");
+    binds.push(`%${filters.province}%`);
+  }
+
+  if (filters.city) {
+    where.push("u.location LIKE ?");
+    binds.push(`%${filters.city}%`);
+  }
+
+  if (filters.district) {
+    where.push("u.location LIKE ?");
+    binds.push(`%${filters.district}%`);
+  }
+
+
+  if (filters.interests) {
+    where.push("u.interests LIKE ?");
+    binds.push(`%${filters.interests}%`);
+  }
+
+  if (filters.weibo) {
+    const not = filters.weibo === "no" ? "NOT " : "";
+    where.push(`${not}EXISTS (SELECT 1 FROM oauth_accounts oa WHERE oa.user_id = u.id AND oa.provider = 'weibo')`);
+  }
+
+  if (filters.qq) {
+    const not = filters.qq === "no" ? "NOT " : "";
+    where.push(`${not}EXISTS (SELECT 1 FROM oauth_accounts oa WHERE oa.user_id = u.id AND oa.provider = 'qq')`);
+  }
+
+  return { where, binds };
+}
+
+// 按任意组合的条件搜索成员。调用方负责保证至少有一个条件
+export async function searchUsers(
+  request: Request,
+  currentUsername: string | null,
+  filters: SearchFilters,
+  limit = 10,
+  offset = 0
+): Promise<SearchUser[]> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+
+  const { where, binds } = buildSearchWhere(currentUsername, filters);
+
+  const sql = `
+    SELECT
+      u.id, u.username, u.nickname, u.bio, u.interests, u.location, u.birthdate,
+      COALESCE(
+        NULLIF(u.avatar_url, ''),
+        NULLIF(CASE WHEN json_valid(u.oauth_profile) THEN json_extract(u.oauth_profile, '$.weibo.avatar') END, ''),
+        NULLIF(CASE WHEN json_valid(u.oauth_profile) THEN json_extract(u.oauth_profile, '$.qq.avatar') END, '')
+      ) AS avatar_url,
+      EXISTS (SELECT 1 FROM oauth_accounts oa WHERE oa.user_id = u.id AND oa.provider = 'weibo') AS has_weibo,
+      EXISTS (SELECT 1 FROM oauth_accounts oa WHERE oa.user_id = u.id AND oa.provider = 'qq') AS has_qq
+    FROM users u
+    WHERE ${where.join(" AND ")}
+    ORDER BY u.created_at DESC
+    LIMIT ? OFFSET ?
+  `;
+
+  binds.push(limit, offset);
+  const result = await SITE_DB.prepare(sql).bind(...binds).all<SearchUser>();
+  return result.results || [];
+}
+
+// 统计符合条件的总人数，供分页使用
+export async function countSearchUsers(
+  request: Request,
+  currentUsername: string | null,
+  filters: SearchFilters
+): Promise<number> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+
+  const { where, binds } = buildSearchWhere(currentUsername, filters);
+  const sql = `SELECT COUNT(*) AS total FROM users u WHERE ${where.join(" AND ")}`;
+  const row = await SITE_DB.prepare(sql).bind(...binds).first<{ total: number }>();
+  return row?.total ?? 0;
+}
 
