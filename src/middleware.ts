@@ -96,3 +96,10 @@ export const onRequest: MiddlewareHandler<Response> = async function onRequest(
   return response;
 };
 
+  // 搜索结果是按条件拼出来的页面，不让搜索引擎收录，避免变成一堆低质量重复页
+  if (pathname === "/search") {
+    const res = new Response(response.body, response);
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return res;
+  }
+

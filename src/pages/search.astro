@@ -1,0 +1,374 @@
+---
+import Header from "../components/Header.astro";
+import Layout from "../layouts/Layout.astro";
+import { searchUsers, countSearchUsers } from "../db";
+import type { SearchFilters } from "../db";
+import { maskSensitive } from "../utils/filter";
+
+const username = Astro.locals.username;
+const q = Astro.url.searchParams;
+const submitted = q.get("search") === "1";
+const isLoggedIn = !!username;
+
+const PAGE_SIZE = 10;
+
+const parseYear = (v: string | null): number | null => {
+  if (!v) return null;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1900 || n > 2100) return null;
+  return n;
+};
+
+const gRaw = q.get("gender");
+const gender = gRaw === "male" || gRaw === "female" ? gRaw : null;
+
+let from = parseYear(q.get("from"));
+let to = parseYear(q.get("to"));
+// 年份填反了自动纠正，不让人白搜一次
+if (from !== null && to !== null && from > to) {
+  [from, to] = [to, from];
+}
+
+const weiboRaw = q.get("weibo");
+const weibo = weiboRaw === "yes" || weiboRaw === "no" ? weiboRaw : null;
+const qqRaw = q.get("qq");
+const qq = qqRaw === "yes" || qqRaw === "no" ? qqRaw : null;
+
+const filters: SearchFilters = {
+  gender,
+  birthYearFrom: from,
+  birthYearTo: to,
+  location: (q.get("location") || "").trim() || null,
+  interests: (q.get("interests") || "").trim() || null,
+  weibo,
+  qq,
+};
+
+const hasAny = !!(
+  filters.gender ||
+  filters.birthYearFrom !== null ||
+  filters.birthYearTo !== null ||
+  filters.location ||
+  filters.interests ||
+  filters.weibo ||
+  filters.qq
+);
+
+let page = 1;
+let total = 0;
+let totalPages = 0;
+let hasMoreForGuest = false;
+let results: Awaited<ReturnType<typeof searchUsers>> = [];
+
+if (submitted && hasAny) {
+  if (isLoggedIn) {
+    // 登录：分页，一页 10 人，能翻到最后
+    const pRaw = Number(q.get("page") || "1");
+    const requested = Number.isInteger(pRaw) && pRaw > 0 ? pRaw : 1;
+
+    total = await countSearchUsers(Astro.request, username as string, filters);
+    totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    page = Math.min(requested, totalPages);
+
+    results = await searchUsers(
+      Astro.request,
+      username as string,
+      filters,
+      PAGE_SIZE,
+      (page - 1) * PAGE_SIZE
+    );
+  } else {
+    // 匿名：固定第一页 10 人，多查 1 条用来判断"还有没有"
+    const rows = await searchUsers(Astro.request, null, filters, PAGE_SIZE + 1, 0);
+    hasMoreForGuest = rows.length > PAGE_SIZE;
+    results = rows.slice(0, PAGE_SIZE);
+  }
+}
+
+// 翻页链接保留当前所有搜索条件，只改 page
+const buildPageUrl = (p: number) => {
+  const params = new URLSearchParams(q);
+  params.set("page", String(p));
+  return `/search?${params.toString()}`;
+};
+---
+
+<Layout title="成员搜索">
+  <Header />
+  <main>
+    <h1 class="page-title">成员搜索</h1>
+
+    {!isLoggedIn && (
+      <p class="tip">
+        未登录也能搜索，但只显示最近加入的 10 位；注册后可查看全部成员。
+      </p>
+    )}
+
+    <form method="GET" action="/search" class="search-form">
+      <input type="hidden" name="search" value="1" />
+
+      <div class="field">
+        <label for="gender">性别</label>
+        <select id="gender" name="gender">
+          <option value="">不限</option>
+          <option value="male" selected={gender === "male"}>男</option>
+          <option value="female" selected={gender === "female"}>女</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>出生年份</label>
+        <div class="year-range">
+          <input
+            type="number"
+            name="from"
+            min="1900"
+            max="2100"
+            placeholder="1990"
+            value={q.get("from") ?? ""}
+          />
+          <span class="dash">—</span>
+          <input
+            type="number"
+            name="to"
+            min="1900"
+            max="2100"
+            placeholder="2005"
+            value={q.get("to") ?? ""}
+          />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="location">所在地</label>
+        <input
+          id="location"
+          type="text"
+          name="location"
+          placeholder="省 / 市 / 区任一级，如 江苏、苏州、姑苏"
+          value={q.get("location") ?? ""}
+        />
+      </div>
+
+      <div class="field">
+        <label for="interests">兴趣爱好</label>
+        <input
+          id="interests"
+          type="text"
+          name="interests"
+          placeholder="如 电影、徒步"
+          value={q.get("interests") ?? ""}
+        />
+      </div>
+
+      <div class="field">
+        <label for="weibo">微博绑定</label>
+        <select id="weibo" name="weibo">
+          <option value="">不限</option>
+          <option value="yes" selected={weibo === "yes"}>已绑定</option>
+          <option value="no" selected={weibo === "no"}>未绑定</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="qq">QQ 绑定</label>
+        <select id="qq" name="qq">
+          <option value="">不限</option>
+          <option value="yes" selected={qq === "yes"}>已绑定</option>
+          <option value="no" selected={qq === "no"}>未绑定</option>
+        </select>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn-search">搜索</button>
+        <a href="/search" class="btn-reset">清空条件</a>
+      </div>
+    </form>
+
+    {submitted && !hasAny && (
+      <p class="notice warn">请至少选择一项搜索条件。</p>
+    )}
+
+    {submitted && hasAny && (
+      <section class="results">
+        {isLoggedIn ? (
+          <p class="count">共找到 {total} 位成员</p>
+        ) : (
+          <p class="count">
+            显示最近加入的 {results.length} 位{hasMoreForGuest ? "（仅前 10 位）" : ""}
+          </p>
+        )}
+
+        {results.length === 0 ? (
+          <p class="notice">没有符合条件的成员，试试放宽条件。</p>
+        ) : (
+          <div class="user-grid">
+            {results.map((u) => (
+              <div class="user-card">
+                <div class="avatar">
+                  <span class="initial">{(u.nickname || u.username).charAt(0).toUpperCase()}</span>
+                  {u.avatar_url && (
+                    <img
+                      src={u.avatar_url}
+                      alt="avatar"
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                      onerror="this.remove()"
+                    />
+                  )}
+                </div>
+
+                <h3>
+                  <a href={`/user/${u.username}`} class="hover:underline hover:text-indigo-600">
+                    {maskSensitive(u.nickname || u.username)}
+                  </a>
+                </h3>
+
+                {(u.has_weibo || u.has_qq) && (
+                  <div class="badges">
+                    {u.has_weibo ? <span class="badge weibo">微博</span> : null}
+                    {u.has_qq ? <span class="badge qq">QQ</span> : null}
+                  </div>
+                )}
+
+                {u.location && <p class="loc">📍 {maskSensitive(u.location)}</p>}
+                {u.bio && <p class="bio">{maskSensitive(u.bio)}</p>}
+
+                <div class="action">
+                  <a class="btn-add" href={`/user/${u.username}`}>查看主页</a>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 登录用户：分页 */}
+        {isLoggedIn && totalPages > 1 && (
+          <nav class="pager">
+            {page > 1 ? (
+              <a class="page-btn" href={buildPageUrl(page - 1)}>上一页</a>
+            ) : (
+              <span class="page-btn disabled">上一页</span>
+            )}
+            <span class="page-info">第 {page} / {totalPages} 页</span>
+            {page < totalPages ? (
+              <a class="page-btn" href={buildPageUrl(page + 1)}>下一页</a>
+            ) : (
+              <span class="page-btn disabled">下一页</span>
+            )}
+          </nav>
+        )}
+
+        {/* 匿名：只给 10 条，引导注册 */}
+        {!isLoggedIn && hasMoreForGuest && (
+          <div class="upsell">
+            <p>还有更多符合条件的成员。注册后可以按条件查看全部，还能直接发起配对。</p>
+            <div class="upsell-actions">
+              <a href="/register" class="upsell-primary">免费注册</a>
+              <a href="/login" class="upsell-secondary">已有账号，登录</a>
+            </div>
+          </div>
+        )}
+      </section>
+    )}
+  </main>
+</Layout>
+
+<style>
+  main { margin: auto; padding: 2rem 1.5rem 3rem; max-width: 78ch; }
+
+  .page-title { font-size: 1.5rem; font-weight: 700; text-align: center; margin-bottom: 1.5rem; }
+
+  .tip { text-align: center; font-size: 0.85rem; color: #6b7280; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.6rem 1rem; margin-bottom: 1rem; }
+
+  .search-form {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem 1.25rem;
+  }
+  .field { display: flex; flex-direction: column; }
+  .field label { font-size: 0.85rem; font-weight: 600; color: #374151; margin-bottom: 0.4rem; }
+  .field input,
+  .field select {
+    width: 100%;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    background: #fff;
+  }
+  .field input:focus,
+  .field select:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15); }
+
+  .year-range { display: flex; align-items: center; gap: 0.4rem; }
+  .year-range .dash { color: #9ca3af; }
+
+  .actions { grid-column: 1 / -1; display: flex; gap: 0.75rem; align-items: center; margin-top: 0.25rem; }
+  .btn-search {
+    background: #4f46e5;
+    color: #fff;
+    border: none;
+    padding: 0.6rem 2rem;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .btn-search:hover { background: #4338ca; }
+  .btn-reset { font-size: 0.85rem; color: #6b7280; text-decoration: none; }
+  .btn-reset:hover { color: #374151; text-decoration: underline; }
+
+  .notice { text-align: center; margin-top: 2rem; color: #6b7280; }
+  .notice.warn { color: #b45309; }
+  .link { color: #4f46e5; text-decoration: underline; }
+
+  .results { margin-top: 2rem; }
+  .count { font-size: 0.85rem; color: #6b7280; margin-bottom: 1rem; }
+
+  /* 与首页「最新加入」一致的卡片 */
+  .user-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem; }
+  .user-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 1.25rem; text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .avatar { position: relative; width: 64px; height: 64px; background: #e0e7ff; color: #4f46e5; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; margin-bottom: 0.75rem; overflow: hidden; }
+  .avatar .initial { line-height: 1; }
+  .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .user-card h3 { font-weight: 600; font-size: 1.05rem; margin-bottom: 0.25rem; }
+  .badges { display: flex; gap: 0.3rem; margin-bottom: 0.35rem; }
+  .badge { font-size: 0.65rem; padding: 0.05rem 0.4rem; border-radius: 999px; color: #fff; }
+  .badge.weibo { background: #e6162d; }
+  .badge.qq { background: #1ebafc; }
+  .user-card .loc { font-size: 0.78rem; color: #6b7280; margin-bottom: 0.4rem; }
+  .user-card .bio { font-size: 0.82rem; color: #4b5563; margin-bottom: 1rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .action { margin-top: auto; width: 100%; }
+  .btn-add { display: block; width: 100%; background: #4f46e5; color: #fff; text-align: center; text-decoration: none; padding: 0.4rem; border-radius: 6px; font-size: 0.85rem; font-weight: 500; transition: background 0.2s; }
+  .btn-add:hover { background: #4338ca; }
+
+  /* 分页 */
+  .pager { display: flex; align-items: center; justify-content: center; gap: 0.9rem; margin-top: 1.75rem; }
+  .page-btn { font-size: 0.85rem; padding: 0.35rem 0.9rem; border: 1px solid #d1d5db; border-radius: 6px; color: #374151; text-decoration: none; background: #fff; }
+  .page-btn:hover { border-color: #a5b4fc; color: #4338ca; }
+  .page-btn.disabled { color: #d1d5db; border-color: #e5e7eb; background: #f9fafb; }
+  .page-info { font-size: 0.85rem; color: #6b7280; }
+
+  /* 匿名引导注册 */
+  .upsell {
+    margin-top: 1.75rem;
+    text-align: center;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+    border-radius: 12px;
+    padding: 1.5rem 1rem;
+  }
+  .upsell p { font-size: 0.9rem; color: #4338ca; margin-bottom: 1rem; }
+  .upsell-actions { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; }
+  .upsell-primary { background: #4f46e5; color: #fff; padding: 0.55rem 1.5rem; border-radius: 6px; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+  .upsell-primary:hover { background: #4338ca; }
+  .upsell-secondary { background: #fff; color: #4338ca; border: 1px solid #c7d2fe; padding: 0.55rem 1.5rem; border-radius: 6px; font-size: 0.9rem; text-decoration: none; }
+  .upsell-secondary:hover { background: #e0e7ff; }
+</style>
