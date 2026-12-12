@@ -33,14 +33,13 @@ const svgQq = `<svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3
 
 const svg = provider === "weibo" ? svgWeibo : svgQq;
 
-// ---- 分享 ----
+// ---- 分享（与成员资料页同一套面板）----
 const siteName = import.meta.env.PUBLIC_SITE_NAME || "加我吧";
 // 分享出去的是不带参数的干净地址
-const pageUrl = new URL(Astro.url.pathname, Astro.url.origin).href;
-const shareText = `${title} | ${siteName}`;
-const weiboShareUrl = `https://service.weibo.com/share/share.php?url=${encodeURIComponent(pageUrl)}&title=${encodeURIComponent(shareText)}`;
-const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encodeURIComponent(pageUrl)}&title=${encodeURIComponent(shareText)}&summary=${encodeURIComponent(tagline)}`;
-
+const shareUrl = new URL(Astro.url.pathname, Astro.url.origin).href;
+const shareTitle = `${title} | ${siteName}`;
+const weiboShareUrl = `https://service.weibo.com/share/share.php?url=${encodeURIComponent(shareUrl)}&title=${encodeURIComponent(shareTitle)}`;
+const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encodeURIComponent(shareUrl)}&title=${encodeURIComponent(shareTitle)}&summary=${encodeURIComponent(tagline)}`;
 ---
 
 <Layout title={title}>
@@ -52,9 +51,18 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
       <div class="brand-mark" set:html={svg} />
       <h1>{title}</h1>
 
-      <a class:list={["big-btn", { secondary: loggedIn && bound }]} href={bindHref}>
-        {btnText}
-      </a>
+      <div class="hero-actions">
+        <a class:list={["big-btn", { secondary: loggedIn && bound }]} href={bindHref}>
+          {btnText}
+        </a>
+
+        <!-- 分享按钮：唤起系统分享，不支持时打开下方自定义面板 -->
+        <button type="button" id="share-btn" class="share-icon" title="分享" aria-label="分享">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
+          </svg>
+        </button>
+      </div>
 
       {!loggedIn && (
         <p class="hint">没账号也能用，授权后自动创建，只需再选一下性别。</p>
@@ -67,16 +75,6 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
       )}
 
       <p class="tagline">{tagline}</p>
-      <p class="tagline">{tagline}</p>
-
-      <div class="share">
-        <span class="share-label">分享给朋友</span>
-        <button type="button" class="share-btn" data-copy-link={pageUrl}>复制链接</button>
-        <a class="share-btn" href={weiboShareUrl} target="_blank" rel="noopener noreferrer">分享到微博</a>
-        <a class="share-btn" href={qqShareUrl} target="_blank" rel="noopener noreferrer">分享到 QQ</a>
-      </div>
-    </section>
-
     </section>
 
     <!-- 下方：最新绑定成员 -->
@@ -91,7 +89,7 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
             <a class="member-card" href={`/user/${m.username}`}>
               <div class="avatar">
                 {m.avatar_url ? (
-                  <img src={m.avatar_url} alt="avatar" loading="lazy" />
+                  <img src={m.avatar_url} alt="avatar" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" />
                 ) : (
                   (m.nickname || m.username).charAt(0).toUpperCase()
                 )}
@@ -106,6 +104,125 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
     </section>
   </main>
 </Layout>
+
+<!-- 自定义分享面板 (默认隐藏)，与成员资料页一致 -->
+<div id="share-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-end sm:items-center justify-center sm:p-4">
+  <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6 transform transition-transform translate-y-full sm:translate-y-0" id="share-panel">
+    <div class="flex justify-between items-center mb-6">
+      <h3 class="text-lg font-bold text-gray-900">分享给朋友</h3>
+      <button id="close-share" class="text-gray-400 hover:text-gray-600">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-5 gap-2 mb-8 text-center text-xs text-gray-600">
+      <!-- 微信 -->
+      <a href="javascript:void(0)" id="share-wechat" class="flex flex-col items-center gap-2 hover:opacity-80">
+        <div class="w-12 h-12 bg-green-500 rounded-full flex items-center justify-center text-white text-xl">
+          <svg fill="currentColor" viewBox="0 0 24 24" class="w-6 h-6"><path d="M8.5 13.5c-3.5 0-6.5-2.5-6.5-5.5s3-5.5 6.5-5.5 6.5 2.5 6.5 5.5c0 3-3 5.5-6.5 5.5zM17 15c-3 0-5.5-2-5.5-4.5 0-.3 0-.7.1-1 .5.1 1 .2 1.5.2 3.6 0 6.5-2.5 6.5-5.5 0-.3 0-.6-.1-.9 2.6 1 4.5 3.1 4.5 5.7 0 2.5-2.5 4.5-5.5 4.5-.6 0-1.2-.1-1.8-.3l-2.2 1.1.5-1.8c-1.4-.5-2.5-1.3-3-2.5"/></svg>
+        </div>
+        <span>微信</span>
+      </a>
+
+      <!-- 微博 -->
+      <a href={weiboShareUrl} target="_blank" rel="noopener" class="flex flex-col items-center gap-2 hover:opacity-80">
+        <div class="w-12 h-12 bg-red-500 rounded-full flex items-center justify-center text-white text-xl">
+          <svg fill="currentColor" viewBox="0 0 24 24" class="w-6 h-6"><path d="M10.1 20.5c-4.1 0-7.6-2-7.6-4.8 0-3 4.3-6.9 8.5-6.9 3.7 0 6 2.3 5 5.7-1 3.3-3.4 6-5.9 6zm8.3-10c-.4 0-.8-.1-1.1-.2-.2 1.4-1.4 2.4-2.7 2.4-.3 0-.6 0-.8-.1-.5 2-2.1 3.4-4 3.4-1.4 0-2.6-.8-3.2-2.1-.3.6-.8 1.1-1.5 1.5-.5.3-1.1.5-1.7.5-2.1 0-3.8-1.7-3.8-3.8 0-1.8 1.3-3.3 3-3.7-.2-.5-.3-1.1-.3-1.7 0-2.9 3.3-5.2 7.3-5.2 3.4 0 6.3 1.6 7.1 4.1.5.1 1 .2 1.5.2 2.8 0 5 2.2 5 5s-2.2 5-5 5c-.4 0-.8-.1-1.2-.2z"/></svg>
+        </div>
+        <span>微博</span>
+      </a>
+
+      <!-- QQ -->
+      <a href={qqShareUrl} target="_blank" rel="noopener" class="flex flex-col items-center gap-2 hover:opacity-80">
+        <div class="w-12 h-12 bg-blue-500 rounded-full flex items-center justify-center text-white text-xl">
+          <svg fill="currentColor" viewBox="0 0 24 24" class="w-6 h-6"><path d="M12 2C8.13 2 5 5.13 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.87-3.13-7-7-7zm0 10c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm-2 7h4v2h-4v-2z"/></svg>
+        </div>
+        <span>QQ</span>
+      </a>
+
+      <!-- X (Twitter) -->
+      <a href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareTitle)}`} target="_blank" rel="noopener" class="flex flex-col items-center gap-2 hover:opacity-80">
+        <div class="w-12 h-12 bg-black rounded-full flex items-center justify-center text-white text-xl">
+          <svg fill="currentColor" viewBox="0 0 24 24" class="w-5 h-5"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+        </div>
+        <span>X</span>
+      </a>
+
+      <!-- 复制链接 -->
+      <a href="javascript:void(0)" id="share-copy" class="flex flex-col items-center gap-2 hover:opacity-80">
+        <div class="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center text-gray-700 text-xl">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
+        </div>
+        <span id="copy-text">复制链接</span>
+      </a>
+    </div>
+
+    <div class="bg-gray-50 rounded-lg p-3 text-sm text-gray-500 break-all border border-gray-100">
+      {shareUrl}
+    </div>
+  </div>
+</div>
+
+<script define:vars={{ shareUrl, shareTitle }}>
+  const shareBtn = document.getElementById('share-btn');
+  const shareModal = document.getElementById('share-modal');
+  const sharePanel = document.getElementById('share-panel');
+  const closeShare = document.getElementById('close-share');
+  const shareWechat = document.getElementById('share-wechat');
+  const shareCopy = document.getElementById('share-copy');
+  const copyText = document.getElementById('copy-text');
+
+  function openModal() {
+    shareModal.classList.remove('hidden');
+    setTimeout(() => {
+      sharePanel.classList.remove('translate-y-full');
+    }, 10);
+  }
+
+  function closeModal() {
+    sharePanel.classList.add('translate-y-full');
+    setTimeout(() => {
+      shareModal.classList.add('hidden');
+    }, 300);
+  }
+
+  shareBtn.addEventListener('click', async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {}
+    }
+    openModal();
+  });
+
+  closeShare.addEventListener('click', closeModal);
+  shareModal.addEventListener('click', (e) => {
+    if (e.target === shareModal) closeModal();
+  });
+
+  shareWechat.addEventListener('click', () => {
+    alert('请点击右上角菜单，选择“分享到朋友圈”或“发送给朋友”。\n或者直接复制下方的链接发送给好友。');
+  });
+
+  shareCopy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      const originalText = copyText.innerText;
+      copyText.innerText = '已复制!';
+      setTimeout(() => {
+        copyText.innerText = originalText;
+      }, 2000);
+    } catch (err) {
+      alert('复制失败，请手动长按上方链接复制。');
+    }
+  });
+</script>
 
 <style>
   main.promo { margin: auto; padding: 2rem 1.5rem 3rem; max-width: 72ch; }
@@ -129,6 +246,14 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
   .brand-mark :global(svg) { width: 100%; height: 100%; }
 
   .promo-hero h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 1.5rem; }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+  }
 
   .big-btn {
     display: inline-block;
@@ -154,6 +279,26 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
   }
   .promo-hero .big-btn.secondary:hover { background: rgba(255, 255, 255, 0.3); }
 
+  /* 分享按钮：白底圆形，图标用品牌色，和资料页那个方钮一个意思 */
+  .share-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 999px;
+    background: #fff;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .share-icon svg { width: 24px; height: 24px; }
+  .promo-hero.weibo .share-icon { color: #e6162d; }
+  .promo-hero.qq .share-icon { color: #0a7fc0; }
+  .share-icon:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.22); }
+
   .hint { margin-top: 0.9rem; font-size: 0.85rem; opacity: 0.85; }
 
   .tagline {
@@ -164,32 +309,6 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
     line-height: 1.6;
     opacity: 0.95;
   }
-
-  .share {
-    margin-top: 1.4rem;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-  }
-  .share-label { font-size: 0.78rem; opacity: 0.8; margin-right: 0.15rem; }
-  .share-btn {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.35rem 0.85rem;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.15);
-    border: 1px solid rgba(255, 255, 255, 0.45);
-    color: #fff;
-    font-size: 0.8rem;
-    font-family: inherit;
-    text-decoration: none;
-    cursor: pointer;
-    transition: background 0.2s, color 0.2s;
-  }
-  .share-btn:hover { background: rgba(255, 255, 255, 0.3); }
-  .share-btn.copied { background: #fff; color: #111; border-color: #fff; }
 
   .members { margin-top: 2.5rem; }
   .members h2 {
@@ -221,6 +340,7 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
   .member-card:hover { border-color: #a5b4fc; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.08); }
 
   .avatar {
+    position: relative;
     width: 56px;
     height: 56px;
     border-radius: 50%;
@@ -234,7 +354,7 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
     overflow: hidden;
     margin-bottom: 0.6rem;
   }
-  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .member-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.2rem; }
   .member-card .loc { font-size: 0.75rem; color: #6b7280; }
   .member-card .bio {
@@ -247,45 +367,3 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
     overflow: hidden;
   }
 </style>
-
-<script>
-  // 复制链接：优先用 Clipboard API，失败退回 execCommand
-  document.querySelectorAll("[data-copy-link]").forEach(function (btn) {
-    var original = btn.textContent;
-    btn.addEventListener("click", function () {
-      var text = btn.getAttribute("data-copy-link") || window.location.href;
-
-      function done() {
-        btn.textContent = "已复制 ✓";
-        btn.classList.add("copied");
-        setTimeout(function () {
-          btn.textContent = original;
-          btn.classList.remove("copied");
-        }, 1600);
-      }
-
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(text).then(done).catch(fallback);
-      } else {
-        fallback();
-      }
-
-      function fallback() {
-        var ta = document.createElement("textarea");
-        ta.value = text;
-        ta.style.position = "fixed";
-        ta.style.top = "-1000px";
-        document.body.appendChild(ta);
-        ta.select();
-        try {
-          document.execCommand("copy");
-          done();
-        } catch (e) {
-          btn.textContent = "复制失败，请手动复制";
-          setTimeout(function () { btn.textContent = original; }, 1800);
-        }
-        ta.remove();
-      }
-    });
-  });
-</script>
