@@ -1,0 +1,203 @@
+---
+import Header from "./Header.astro";
+import Layout from "../layouts/Layout.astro";
+import { maskSensitive } from "../utils/filter";
+import type { OAuthMember } from "../db";
+
+interface Props {
+  provider: "weibo" | "qq";
+  brand: string;          // 微博 / QQ
+  title: string;
+  tagline: string;
+  members: OAuthMember[];
+  loggedIn: boolean;
+  bound: boolean;         // 已登录时：当前账号是否已绑定该平台
+}
+
+const { provider, brand, title, tagline, members, loggedIn, bound } = Astro.props;
+
+// 按钮去哪：未登录走"注册/登录"，已登录走"绑定"
+const bindHref = loggedIn
+  ? `/api/auth/login?provider=${provider}&bind=true`
+  : `/api/auth/login?provider=${provider}`;
+
+const btnText = !loggedIn
+  ? `用${brand}一键登录`
+  : bound
+    ? `已绑定 · 重新授权刷新资料`
+    : `立即绑定${brand}账号`;
+
+const svgWeibo = `<svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M10.098 20.323c-3.977.391-7.414-1.406-7.672-4.02-.259-2.609 2.759-5.047 6.74-5.441 3.979-.394 7.413 1.404 7.671 4.018.259 2.6-2.759 5.049-6.737 5.439l-.002.004zM9.05 17.219c-.384.616-1.208.884-1.829.602-.612-.279-.793-.991-.406-1.593.379-.595 1.176-.861 1.793-.601.622.263.82.972.442 1.592zm1.27-1.627c-.141.237-.449.353-.689.253-.236-.09-.313-.361-.177-.586.138-.227.436-.346.672-.24.239.09.315.36.18.601l.014-.028zm.176-2.719c-1.893-.493-4.033.45-4.857 2.118-.836 1.704-.026 3.591 1.886 4.21 1.983.64 4.318-.341 5.132-2.179.8-1.793-.201-3.642-2.161-4.149zm7.563-1.224c-.346-.105-.57-.18-.405-.615.375-.977.42-1.804 0-2.404-.781-1.112-2.915-1.053-5.364-.03 0 0-.766.331-.571-.271.376-1.217.315-2.224-.27-2.809-1.338-1.337-4.869.045-7.888 3.08C1.309 10.87 0 13.273 0 15.348c0 3.981 5.099 6.395 10.086 6.395 6.536 0 10.888-3.801 10.888-6.82 0-1.822-1.547-2.854-2.915-3.284v.01zm1.908-5.092c-.766-.856-1.908-1.187-2.96-.962-.436.09-.706.511-.616.932.09.42.511.691.932.602.511-.105 1.067.044 1.442.465.376.421.466.977.316 1.473-.136.406.089.856.51.992.405.119.857-.105.992-.512.33-1.021.12-2.178-.646-3.035l.03.045zm2.418-2.195c-1.576-1.757-3.905-2.419-6.054-1.968-.496.104-.812.587-.706 1.081.104.496.586.813 1.082.707 1.532-.331 3.185.15 4.296 1.383 1.112 1.246 1.429 2.943.947 4.416-.165.48.106 1.007.586 1.157.479.165.991-.104 1.157-.586.675-2.088.241-4.478-1.338-6.235l.03.045z"/></svg>`;
+
+const svgQq = `<svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21.395 15.035a40 40 0 0 0-.803-2.264l-1.079-2.695c.001-.032.014-.562.014-.836C19.526 4.632 17.351 0 12 0S4.474 4.632 4.474 9.241c0 .274.013.804.014.836l-1.08 2.695a39 39 0 0 0-.802 2.264c-1.021 3.283-.69 4.643-.438 4.673.54.065 2.103-2.472 2.103-2.472 0 1.469.756 3.387 2.394 4.771-.612.188-1.363.479-1.845.835-.434.32-.379.646-.301.778.343.578 5.883.369 7.482.189 1.6.18 7.14.389 7.483-.189.078-.132.132-.458-.301-.778-.483-.356-1.233-.646-1.846-.836 1.637-1.384 2.393-3.302 2.393-4.771 0 0 1.563 2.537 2.103 2.472.251-.03.581-1.39-.438-4.673"/></svg>`;
+
+const svg = provider === "weibo" ? svgWeibo : svgQq;
+---
+
+<Layout title={title}>
+  <Header />
+
+  <main class="promo">
+    <!-- 上方：大图标 + 大按钮 -->
+    <section class:list={["promo-hero", provider]}>
+      <div class="brand-mark" set:html={svg} />
+      <h1>{title}</h1>
+
+      <a class:list={["big-btn", { secondary: loggedIn && bound }]} href={bindHref}>
+        {btnText}
+      </a>
+
+      {!loggedIn && (
+        <p class="hint">没账号也能用，授权后自动创建，只需再选一下性别。</p>
+      )}
+      {loggedIn && bound && (
+        <p class="hint">你已绑定{brand}，再次授权可刷新同步过来的资料。</p>
+      )}
+      {loggedIn && !bound && (
+        <p class="hint">绑定后会读取你的昵称、头像等公开资料，可随时解绑。</p>
+      )}
+
+      <p class="tagline">{tagline}</p>
+    </section>
+
+    <!-- 下方：最新绑定成员 -->
+    <section class="members">
+      <h2>最近绑定{brand}的成员</h2>
+
+      {members.length === 0 ? (
+        <p class="empty">还没有人绑定{brand}，来做第一个吧。</p>
+      ) : (
+        <div class="member-grid">
+          {members.map(m => (
+            <a class="member-card" href={`/user/${m.username}`}>
+              <div class="avatar">
+                {m.avatar_url ? (
+                  <img src={m.avatar_url} alt="avatar" loading="lazy" />
+                ) : (
+                  (m.nickname || m.username).charAt(0).toUpperCase()
+                )}
+              </div>
+              <h3>{maskSensitive(m.nickname || m.username)}</h3>
+              {m.location && <p class="loc">📍 {maskSensitive(m.location)}</p>}
+              {m.bio && <p class="bio">{maskSensitive(m.bio)}</p>}
+            </a>
+          ))}
+        </div>
+      )}
+    </section>
+  </main>
+</Layout>
+
+<style>
+  main.promo { margin: auto; padding: 2rem 1.5rem 3rem; max-width: 72ch; }
+
+  .promo-hero {
+    text-align: center;
+    border-radius: 16px;
+    padding: 2.5rem 1.5rem;
+    color: #fff;
+  }
+  .promo-hero.weibo { background: linear-gradient(135deg, #e6162d, #a80f20); }
+  .promo-hero.qq { background: linear-gradient(135deg, #1ebafc, #0a7fc0); }
+
+  .brand-mark {
+    width: 76px;
+    height: 76px;
+    margin: 0 auto 1rem;
+    color: #fff;
+    opacity: 0.95;
+  }
+  .brand-mark :global(svg) { width: 100%; height: 100%; }
+
+  .promo-hero h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 1.5rem; }
+
+  .big-btn {
+    display: inline-block;
+    min-width: 280px;
+    padding: 1rem 2rem;
+    border-radius: 999px;
+    background: #fff;
+    font-size: 1.15rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  }
+  .promo-hero.weibo .big-btn { color: #e6162d; }
+  .promo-hero.qq .big-btn { color: #0a7fc0; }
+  .big-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.22); }
+  .big-btn.secondary {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+    box-shadow: none;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+  }
+  .big-btn.secondary:hover { background: rgba(255, 255, 255, 0.3); }
+
+  .hint { margin-top: 0.9rem; font-size: 0.85rem; opacity: 0.85; }
+
+  .tagline {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
+    font-size: 1rem;
+    line-height: 1.6;
+    opacity: 0.95;
+  }
+
+  .members { margin-top: 2.5rem; }
+  .members h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 1.25rem;
+  }
+  .empty { text-align: center; color: #6b7280; font-size: 0.95rem; }
+
+  .member-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 1rem;
+  }
+  .member-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 1.25rem 1rem;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .member-card:hover { border-color: #a5b4fc; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.08); }
+
+  .avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #e0e7ff;
+    color: #4f46e5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    font-weight: bold;
+    overflow: hidden;
+    margin-bottom: 0.6rem;
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .member-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.2rem; }
+  .member-card .loc { font-size: 0.75rem; color: #6b7280; }
+  .member-card .bio {
+    font-size: 0.78rem;
+    color: #4b5563;
+    margin-top: 0.35rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+</style>

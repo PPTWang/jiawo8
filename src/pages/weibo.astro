@@ -1,0 +1,20 @@
+---
+import OAuthPromo from "../components/OAuthPromo.astro";
+import { getLatestOAuthMembers, getUserOAuths } from "../db";
+
+const username = Astro.locals.username;
+const members = await getLatestOAuthMembers(Astro.request, "weibo", 10);
+const bound = username
+  ? (await getUserOAuths(Astro.request, username)).includes("weibo")
+  : false;
+---
+
+<OAuthPromo
+  provider="weibo"
+  brand="微博"
+  title="用微博登录加我吧"
+  tagline="不用记新密码，微博一键进来；顺手把主页和简介搬过来，让人先认识真实的你。"
+  members={members}
+  loggedIn={!!username}
+  bound={bound}
+/>

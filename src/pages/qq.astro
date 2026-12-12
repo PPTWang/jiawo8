@@ -1,0 +1,20 @@
+---
+import OAuthPromo from "../components/OAuthPromo.astro";
+import { getLatestOAuthMembers, getUserOAuths } from "../db";
+
+const username = Astro.locals.username;
+const members = await getLatestOAuthMembers(Astro.request, "qq", 10);
+const bound = username
+  ? (await getUserOAuths(Astro.request, username)).includes("qq")
+  : false;
+---
+
+<OAuthPromo
+  provider="qq"
+  brand="QQ"
+  title="用 QQ 登录加我吧"
+  tagline="用 QQ 一键进来，省掉注册那几步；头像昵称自动带过来，先看看这里都有谁。"
+  members={members}
+  loggedIn={!!username}
+  bound={bound}
+/>

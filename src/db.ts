@@ -760,5 +760,39 @@ export async function setGenderIfEmpty(
   return (res.meta?.changes ?? 0) > 0;
 }
 
+// ============================================
+// 第三方推广页：最新绑定某平台的成员
+// ============================================
+
+export interface OAuthMember {
+  id: number;
+  username: string;
+  nickname: string | null;
+  location: string | null;
+  bio: string | null;
+  avatar_url: string | null;
+  bound_at: string;
+}
+
+// 按 oauth_accounts.created_at 倒序取最近绑定该平台的成员
+// 解绑会删除 oauth_accounts 里对应的行，所以这里的结果始终是"当前仍绑定"的人
+export async function getLatestOAuthMembers(
+  request: Request,
+  provider: "weibo" | "qq",
+  limit = 10
+): Promise<OAuthMember[]> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const result = await SITE_DB.prepare(`
+    SELECT u.id, u.username, u.nickname, u.location, u.bio, u.avatar_url,
+           a.created_at AS bound_at
+    FROM oauth_accounts a
+    JOIN users u ON u.id = a.user_id
+    WHERE a.provider = ?1 AND u.is_active = 1 AND u.email_verified = 1
+    ORDER BY a.created_at DESC, a.id DESC
+    LIMIT ?2
+  `).bind(provider, limit).all<OAuthMember>();
+  return result.results || [];
+}
 
 
