@@ -298,7 +298,12 @@ export async function getDiscoverableUser(
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
   const query = `
-    SELECT u.id, u.username, u.nickname, u.bio, u.interests, u.location, u.birthdate, u.avatar_url
+        SELECT u.id, u.username, u.nickname, u.bio, u.interests, u.location, u.birthdate,
+      COALESCE(
+        NULLIF(u.avatar_url, ''),
+        NULLIF(CASE WHEN json_valid(u.oauth_profile) THEN json_extract(u.oauth_profile, '$.weibo.avatar') END, ''),
+        NULLIF(CASE WHEN json_valid(u.oauth_profile) THEN json_extract(u.oauth_profile, '$.qq.avatar') END, '')
+      ) AS avatar_url
     FROM users u
     WHERE u.username != ?1
       AND u.id NOT IN (

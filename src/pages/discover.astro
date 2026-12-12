@@ -30,46 +30,55 @@ if (username) {
             </div>
           )}
 
-          <h1 class="text-2xl font-bold mb-6 text-center">发现</h1>
+          <h1 class="page-title">发现</h1>
 
           {user ? (
-            <div class="max-w-md mx-auto bg-white rounded-lg shadow-md p-6 border border-gray-100">
-              <h2 class="text-2xl font-semibold mb-1">
-                 <a href={`/user/${user.username}`} class="hover:underline hover:text-indigo-600 transition-colors">
-                 {maskSensitive(user.nickname || user.username)}
-                </a>
-              </h2>
-              
-              <div class="text-sm text-gray-600 mb-6 space-y-2">
-                {user.location && <p>📍 {maskSensitive(user.location)}</p>}
-                {user.birthdate && <p>🎂 {user.birthdate}</p>}
-                {user.bio && <p class="mt-4 italic">"{maskSensitive(user.bio)}"</p>}
+            <div class="card-wrap">
+              <div class="user-card">
+                <div class="avatar">
+                  <span class="initial">{(user.nickname || user.username).charAt(0).toUpperCase()}</span>
+                  {user.avatar_url && (
+                    <img
+                      src={user.avatar_url}
+                      alt="avatar"
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                      onerror="this.remove()"
+                    />
+                  )}
+                </div>
+
+                <h3>
+                  <a href={`/user/${user.username}`} class="hover:underline hover:text-indigo-600">
+                    {maskSensitive(user.nickname || user.username)}
+                  </a>
+                </h3>
+
+                {user.location && <p class="loc">📍 {maskSensitive(user.location)}</p>}
+                {user.bio && <p class="bio">{maskSensitive(user.bio)}</p>}
+
                 {user.interests && (
-                  <div class="mt-4 flex flex-wrap gap-2">
-                    {user.interests.split(',').map(i => (
-                      <span class="bg-indigo-100 text-indigo-800 px-2 py-1 rounded text-xs">
-                        {maskSensitive(i.trim())}
-                      </span>
+                  <div class="tags">
+                    {user.interests.split(',').map(i => i.trim()).filter(Boolean).map(i => (
+                      <span class="tag">{maskSensitive(i)}</span>
                     ))}
                   </div>
                 )}
-              </div>
 
-              <div class="flex justify-center gap-4 mt-8">
-                <form method="POST" action="/api/discover">
-                  <input type="hidden" name="target_user_id" value={user.id} />
-                  <input type="hidden" name="action" value="pass" />
-                  <button type="submit" class="bg-gray-200 text-gray-800 px-8 py-2 rounded hover:bg-gray-300 transition-colors">
-                    跳过
-                  </button>
-                </form>
-                <form method="POST" action="/api/discover">
-                  <input type="hidden" name="target_user_id" value={user.id} />
-                  <input type="hidden" name="action" value="like" />
-                  <button type="submit" class="bg-indigo-600 text-white px-8 py-2 rounded hover:bg-indigo-700 transition-colors">
-                    喜欢
-                  </button>
-                </form>
+                {user.birthdate && <p class="birth">🎂 {user.birthdate}</p>}
+
+                <div class="action">
+                  <form method="POST" action="/api/discover">
+                    <input type="hidden" name="target_user_id" value={user.id} />
+                    <input type="hidden" name="action" value="pass" />
+                    <button type="submit" class="btn-pass">跳过</button>
+                  </form>
+                  <form method="POST" action="/api/discover">
+                    <input type="hidden" name="target_user_id" value={user.id} />
+                    <input type="hidden" name="action" value="like" />
+                    <button type="submit" class="btn-add">喜欢</button>
+                  </form>
+                </div>
               </div>
             </div>
           ) : (
@@ -86,4 +95,77 @@ if (username) {
 
 <style>
   main { margin: auto; padding: 2rem 1.5rem; max-width: 64ch; }
+
+  .page-title { font-size: 1.5rem; font-weight: 700; text-align: center; margin-bottom: 1.5rem; }
+
+  /* 与首页「最新加入」同一套卡片样式，只是单张居中展示 */
+  .card-wrap { display: flex; justify-content: center; }
+  .user-card {
+    width: 100%;
+    max-width: 360px;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 2rem 1.5rem 1.5rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+  }
+
+  .avatar {
+    position: relative;
+    width: 96px;
+    height: 96px;
+    background: #e0e7ff;
+    color: #4f46e5;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    font-weight: bold;
+    margin-bottom: 0.9rem;
+    overflow: hidden;
+  }
+  .avatar .initial { line-height: 1; }
+  .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  .user-card h3 { font-weight: 600; font-size: 1.25rem; margin-bottom: 0.35rem; }
+  .user-card .loc { font-size: 0.85rem; color: #6b7280; }
+  .user-card .bio {
+    font-size: 0.9rem;
+    color: #4b5563;
+    margin-top: 0.85rem;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin-top: 0.9rem; }
+  .tag { background: #eef2ff; color: #4338ca; font-size: 0.75rem; padding: 0.15rem 0.55rem; border-radius: 999px; }
+  .birth { font-size: 0.78rem; color: #9ca3af; margin-top: 0.7rem; }
+
+  .action { display: flex; gap: 0.6rem; width: 100%; margin-top: 1.5rem; }
+  .action form { flex: 1; }
+  .btn-add, .btn-pass {
+    display: block;
+    width: 100%;
+    padding: 0.55rem 0;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-align: center;
+    border: none;
+    cursor: pointer;
+    transition: background 0.2s;
+    font-family: inherit;
+  }
+  .btn-add { background: #4f46e5; color: #fff; }
+  .btn-add:hover { background: #4338ca; }
+  .btn-pass { background: #f3f4f6; color: #374151; }
+  .btn-pass:hover { background: #e5e7eb; }
 </style>
