@@ -1,8 +1,6 @@
 import type { MiddlewareHandler } from "astro";
-import { userFromSession } from "./db";
-import { getRuntime } from "@astrojs/cloudflare/runtime";
 import { userFromSession, getUserGender } from "./db";
-
+import { getRuntime } from "@astrojs/cloudflare/runtime";
 
 export const onRequest: MiddlewareHandler<Response> = async function onRequest(
   { cookies, locals, request, redirect },
@@ -91,10 +89,7 @@ export const onRequest: MiddlewareHandler<Response> = async function onRequest(
     }
   }
 
-
   const response = await next();
-  return response;
-};
 
   // 搜索结果是按条件拼出来的页面，不让搜索引擎收录，避免变成一堆低质量重复页
   if (pathname === "/search") {
@@ -103,3 +98,5 @@ export const onRequest: MiddlewareHandler<Response> = async function onRequest(
     return res;
   }
 
+  return response;
+};
