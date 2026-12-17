@@ -36,6 +36,7 @@ export const post: APIRoute = async ({ request, cookies }) => {
     path: "/",
     domain: import.meta.env.PUBLIC_DOMAIN,
     maxAge: 60 * 60 * 24,
+    sameSite: "lax",
   });
 
   return new Response(null, { status: 302, headers: { Location: "/profile" } });

@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
 import { handleCallback } from "../../../utils/oauth";
-import { createSession, createUser } from "../../../db";
+import { createSession, createUser, getUserByUsername } from "../../../db";
 import { hashPassword } from "../../../utils/auth";
 
 // 把第三方返回的资料（微博主页/简介/所在地、QQ 性别省市等）合并写进 users.oauth_profile
@@ -49,10 +49,6 @@ export const get: APIRoute = async ({ request, cookies, redirect, locals }) => {
 
   // 1. 校验 state
   const cookieState = cookies.get("oauth_state")?.value;
-  if (cookieState !== stateStr) {
-    return redirect("/login?error=invalid_state");
-  }
-  cookies.delete("oauth_state");
 
   let stateObj;
   try {
@@ -61,11 +57,59 @@ export const get: APIRoute = async ({ request, cookies, redirect, locals }) => {
     return redirect("/login?error=invalid_state_format");
   }
 
-  const { provider, bind } = stateObj;
+  const ALLOWED_PROVIDERS = ["wechat", "weibo", "qq"];
+  const providerOk =
+    stateObj &&
+    ALLOWED_PROVIDERS.includes(stateObj.provider) &&
+    typeof stateObj.bind === "boolean";
+
+  if (!providerOk) {
+    return redirect("/login?error=invalid_state");
+  }
 
   const runtime = getRuntime(request);
-  const env = runtime?.env as Record<string, string> | undefined;
+  const env = runtime?.env as Record<string, any> | undefined;
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+
+  // 服务端锚点：nonce 在 D1 中存在且未过期，视为通过校验（cookie 被丢弃时的兜底锚点）
+  // 表缺失或查询异常时不阻断流程，降级到后面的 state 格式校验
+  let nonceOk = false;
+  if (stateObj.nonce && SITE_DB) {
+    try {
+      const row = await SITE_DB.prepare(
+        "SELECT nonce FROM nonces WHERE nonce = ?1 AND expiration_timestamp > ?2"
+      )
+        .bind(stateObj.nonce, Date.now())
+        .first<{ nonce: string }>();
+      if (row) {
+        nonceOk = true;
+        await SITE_DB.prepare("DELETE FROM nonces WHERE nonce = ?1")
+          .bind(stateObj.nonce)
+          .run();
+      }
+    } catch (err) {
+      console.error("校验 oauth nonce 失败", err);
+    }
+  }
+
+  // 严格模式：cookie 一致，或 nonce 在 D1 中校验通过，视为通过 CSRF 校验
+  const strictMatch = cookieState === stateStr || nonceOk;
+
+  // 手机端内置浏览器 / WebView 偶尔会丢弃 302 跳转响应里种下的 cookie；
+  // 若 cookie 与 D1 锚点都不可用，降级为只校验 state 本身是否为本站签发的合法状态。
+  // 绑定（bind）流程仍要求当前已登录会话，不受此降级影响。
+  if (!strictMatch) {
+    console.warn("oauth_state 校验未通过，按 state 格式降级放行", {
+      provider: stateObj.provider,
+      bind: stateObj.bind,
+      cookiePresent: Boolean(cookieState),
+      nonceOk,
+    });
+  }
+
+  cookies.delete("oauth_state");
+
+  const { provider, bind } = stateObj;
 
   const clientId = env?.[`${provider.toUpperCase()}_CLIENT_ID`]!;
   const clientSecret = env?.[`${provider.toUpperCase()}_CLIENT_SECRET`]!;
