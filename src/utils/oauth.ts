@@ -1,5 +1,53 @@
 import { normalizeWeiboUrl } from "./weibo";
 
+// QQ 的响应体三种格式混着来：纯 JSON、JSONPB 包裹 callback({...})、表单编码 a=b&c=d
+// 统一先取文本，按“去 JSONP 包裹 → JSON.parse → 表单兜底”解析，避免偶发解析失败
+// 返回解析后的对象和原始文本（响应体只能读一次，raw 留给错误详情用）
+async function parseQqBody(res: Response): Promise<{ data: Record<string, any>; raw: string }> {
+  const raw = await res.text();
+  if (!raw) return { data: {}, raw };
+
+  let body = raw.trim();
+  // 去掉 callback( ... ) 这层包裹
+  if (body.startsWith("callback")) {
+    const lpos = body.indexOf("(");
+    const rpos = body.lastIndexOf(")");
+    if (lpos > -1 && rpos > lpos) {
+      body = body.slice(lpos + 1, rpos).trim();
+    }
+  }
+
+  try {
+    return { data: JSON.parse(body), raw };
+  } catch {
+    const params = new URLSearchParams(body);
+    const out: Record<string, string> = {};
+    params.forEach((v, k) => {
+      out[k] = v;
+    });
+    return { data: out, raw };
+  }
+}
+
+// QQ 出错时 error_description 是 URL 编码的，安全解码，解码失败就原样返回
+function safeDecode(v: unknown): string {
+  try {
+    return decodeURIComponent(String(v));
+  } catch {
+    return String(v);
+  }
+}
+
+// 把 QQ 返回的错误码 / 描述拼成可读字符串，便于在登录页展示
+function qqErrorDetail(body: Record<string, any>, status: number, raw: string): string {
+  if (body.error !== undefined || body.error_description !== undefined) {
+    const code = body.error !== undefined ? `error=${body.error}` : "";
+    const desc = body.error_description ? ` (${safeDecode(body.error_description)})` : "";
+    return `${code}${desc}`;
+  }
+  return `HTTP ${status} ${raw.slice(0, 120)}`;
+}
+
 // 各平台配置
 export const oauthConfigs: Record<string, any> = {
   wechat: {
@@ -27,7 +75,7 @@ export const oauthConfigs: Record<string, any> = {
 export function getAuthUrl(provider: string, clientId: string, redirectUri: string, state: string) {
   const config = oauthConfigs[provider];
   if (!config) throw new Error("不支持的平台");
-  
+
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
@@ -35,7 +83,7 @@ export function getAuthUrl(provider: string, clientId: string, redirectUri: stri
     state: state,
     scope: config.scope,
   });
-  
+
   if (provider === 'wechat') {
     return `${config.authUrl}?${params.toString()}#wechat_redirect`;
   }
@@ -51,12 +99,12 @@ export async function handleCallback(provider: string, code: string, clientId: s
   if (provider === 'wechat') {
     const tokenRes = await fetch(`${config.tokenUrl}?appid=${clientId}&secret=${clientSecret}&code=${code}&grant_type=authorization_code`);
     const tokenData = await tokenRes.json();
-    
+
     if (!tokenData.access_token) throw new Error("微信Token获取失败");
 
     const userRes = await fetch(`${config.userUrl}?access_token=${tokenData.access_token}&openid=${tokenData.openid}`);
     const userData = await userRes.json();
-    
+
     return { providerUserId: tokenData.openid, nickname: userData.nickname, avatar: userData.headimgurl, profile: null };
   }
 
@@ -129,22 +177,40 @@ export async function handleCallback(provider: string, code: string, clientId: s
 
   // --- QQ 逻辑 ---
   if (provider === 'qq') {
+    // 1. 用 code 换 access_token
     const tokenRes = await fetch(`${config.tokenUrl}?grant_type=authorization_code&client_id=${clientId}&client_secret=${clientSecret}&code=${code}&redirect_uri=${redirectUri}&fmt=json`);
-    const tokenData = await tokenRes.json();
-    if (!tokenData.access_token) throw new Error("QQ Token获取失败");
+    const tokenParsed = await parseQqBody(tokenRes);
+    const tokenData = tokenParsed.data;
 
+    if (!tokenData.access_token) {
+      throw new Error(`QQ Token获取失败: ${qqErrorDetail(tokenData, tokenRes.status, tokenParsed.raw)}`);
+    }
+
+    // 2. 取 openid（me 接口默认 JSONPB，已在 parseQqBody 里兜底）
     const meRes = await fetch(`${config.meUrl}?access_token=${tokenData.access_token}&fmt=json`);
-    const meData = await meRes.json();
-    const openid = meData.openid;
+    const meParsed = await parseQqBody(meRes);
+    const meData = meParsed.data;
 
+    if (!meData.openid) {
+      throw new Error(`QQ openid获取失败: ${qqErrorDetail(meData, meRes.status, meParsed.raw)}`);
+    }
+    const openid = String(meData.openid);
+
+    // 3. 取用户资料
     const userRes = await fetch(`${config.userUrl}?access_token=${tokenData.access_token}&oauth_consumer_key=${clientId}&openid=${openid}`);
-    const userData = await userRes.json();
-    
+    const userParsed = await parseQqBody(userRes);
+    const userData = userParsed.data;
+
+    // get_user_info 失败时 ret != 0，msg 为错误描述
+    if (userData.ret !== undefined && Number(userData.ret) !== 0) {
+      throw new Error(`QQ用户信息获取失败: ret=${userData.ret} msg=${userData.msg || "未知错误"}`);
+    }
+
     // QQ 互联不提供 QQ 号码，只有 openid + 昵称/性别/省市/头像
     return {
       providerUserId: openid,
-      nickname: userData.nickname,
-      avatar: userData.figureurl_qq_1,
+      nickname: userData.nickname || "QQ用户",
+      avatar: userData.figureurl_qq_1 || "",
       profile: {
         gender: userData.gender || "",
         province: userData.province || "",

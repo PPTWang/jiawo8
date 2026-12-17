@@ -4,6 +4,7 @@ import Layout from "../layouts/Layout.astro";
 
 const params = new URL(Astro.request.url).searchParams;
 const errorCode = params.get("error");
+const detail = params.get("detail");
 const registered = params.get("registered");
 const verifyStatus = params.get("verify");
 const resetSuccess = params.get("reset") === "success"; // 读取重置密码成功的状态
@@ -12,6 +13,11 @@ let errorMsg = "";
 if (errorCode === "missing") errorMsg = "请填写用户名和密码。";
 if (errorCode === "wrong") errorMsg = "用户名或密码错误，请重试。";
 if (errorCode === "unverified") errorMsg = '您的邮箱尚未验证。请前往邮箱查收确认链接，或 <a href="/resend-verification" class="underline font-bold hover:text-red-800">重新发送</a>。';
+// 第三方 OAuth 回调错误
+if (errorCode === "invalid_state") errorMsg = "登录状态校验未通过（状态已过期或被打断），请重新点击第三方登录。";
+if (errorCode === "invalid_state_format") errorMsg = "登录状态格式异常，请重新登录。";
+if (errorCode === "oauth_failed") errorMsg = "授权流程被中断，未收到平台返回信息，请重试。";
+if (errorCode === "oauth_callback_failed") errorMsg = "第三方登录回调失败，请稍后重试。";
 
 let verifyMsg = "";
 if (verifyStatus === "success") verifyMsg = "🎉 邮箱验证成功！请使用您的账号登录。";
@@ -23,7 +29,7 @@ if (verifyStatus === "missing") verifyMsg = "缺少验证令牌，请检查邮�
   <Header />
   <main class="max-w-md mx-auto mt-10 p-6 bg-white rounded-lg shadow border border-gray-100">
     <h1 class="text-2xl font-bold mb-6 text-center">登录</h1>
-    
+
     <!-- 密码重置成功提示 -->
     {resetSuccess && (
       <div class="text-green-700 bg-green-50 border border-green-200 p-3 rounded mb-4 text-sm font-medium">
@@ -44,11 +50,12 @@ if (verifyStatus === "missing") verifyMsg = "缺少验证令牌，请检查邮�
         注册成功！请使用新账号登录。
       </div>
     )}
-    
+
     <!-- 登录错误提示 -->
     {errorMsg && (
       <div class="text-red-600 bg-red-50 border border-red-200 p-3 rounded mb-4 text-sm font-medium">
         <span set:html={errorMsg}></span>
+        {detail && <span class="block text-xs font-normal text-gray-500 mt-1 break-all">{detail}</span>}
       </div>
     )}
 
@@ -60,14 +67,14 @@ if (verifyStatus === "missing") verifyMsg = "缺少验证令牌，请检查邮�
       <div>
         <div class="flex justify-between items-center mb-1">
           <label class="block font-medium text-gray-700">密码</label>
-          <!-- 这里加上了忘记密码的链接 -->
+          <!-- 这里加上了忘记密码的链接；tabindex=-1 让 Tab 键跳过它，直接从用户名跳到密码框 -->
           <a href="/forgot-password" tabindex="-1" class="text-sm text-indigo-600 hover:underline">忘记密码？</a>
         </div>
         <input type="password" name="password" required class="w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
       </div>
       <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded hover:bg-indigo-700 transition-colors">登录</button>
     </form>
-    
+
     <p class="mt-6 text-center text-sm text-gray-600">
       还没有账号？ <a href="/register" class="text-indigo-600 hover:underline font-medium">去注册</a>
     </p>

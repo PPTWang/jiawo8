@@ -24,11 +24,12 @@ export const get: APIRoute = async ({ request, cookies, redirect }) => {
   const stateObj = { provider, bind, nonce: crypto.randomUUID() };
   const stateStr = btoa(JSON.stringify(stateObj));
 
-  // 把 state 存入 cookie
+  // 把 state 存入 cookie；显式 SameSite=Lax，避免手机端 WebView 下 cookie 不落盘
   cookies.set("oauth_state", stateStr, {
     path: "/",
     httpOnly: true,
     secure: true,
+    sameSite: "lax",
     maxAge: 60 * 10, // 10分钟有效
   });
 

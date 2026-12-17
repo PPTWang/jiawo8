@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
 import { handleCallback } from "../../../utils/oauth";
-import { createSession, createUser, getUserByUsername } from "../../../db";
+import { createSession, createUser } from "../../../db";
 import { hashPassword } from "../../../utils/auth";
 
 // 把第三方返回的资料（微博主页/简介/所在地、QQ 性别省市等）合并写进 users.oauth_profile
@@ -71,6 +71,16 @@ export const get: APIRoute = async ({ request, cookies, redirect, locals }) => {
   const clientSecret = env?.[`${provider.toUpperCase()}_CLIENT_SECRET`]!;
   const redirectUri = `https://${env?.PUBLIC_DOMAIN || "jiawo8.com"}/api/auth/callback`;
 
+  // 会话 cookie 的公共属性：显式 SameSite=Lax，避免手机端 WebView 下 cookie 被丢
+  const sessionCookie = {
+    httpOnly: true,
+    secure: true,
+    path: "/",
+    domain: env?.PUBLIC_DOMAIN,
+    maxAge: 60 * 60 * 24,
+    sameSite: "lax" as const,
+  };
+
   try {
     // 2. 换取用户信息
     const userInfo = await handleCallback(provider, code, clientId, clientSecret, redirectUri);
@@ -123,27 +133,20 @@ export const get: APIRoute = async ({ request, cookies, redirect, locals }) => {
     if (oauthRecord) {
       // 已经绑定过了，直接登录
       const sid = await createSession(request, oauthRecord.user_id);
-      cookies.set("sid", sid, {
-        httpOnly: true,
-        secure: true,
-        path: "/",
-        domain: env?.PUBLIC_DOMAIN,
-        maxAge: 60 * 60 * 24,
-      });
+      cookies.set("sid", sid, sessionCookie);
       return redirect("/discover");
     } else {
       // 没绑定过，走自动注册流程
       // 生成一个基于平台和随机数的用户名
       const randomSuffix = Math.floor(100000 + Math.random() * 900000);
       const newUsername = `${provider}_${randomSuffix}`;
-      
+
       // 生成一个随机密码（因为第三方登录不需要密码，但数据库字段需要）
       const randomPassword = crypto.randomUUID();
       const passwordHash = await hashPassword(randomPassword);
 
       // 创建新用户 (假设你的 createUser 支持 email 参数，这里留空)
       const newUserId = await createUser(request, newUsername, passwordHash, null, null);
-
 
       // 写入绑定表
       await SITE_DB.prepare(
@@ -166,22 +169,17 @@ export const get: APIRoute = async ({ request, cookies, redirect, locals }) => {
 
       // 自动登录
       const sid = await createSession(request, newUserId);
-      cookies.set("sid", sid, {
-        httpOnly: true,
-        secure: true,
-        path: "/",
-        domain: env?.PUBLIC_DOMAIN,
-        maxAge: 60 * 60 * 24,
-      });
+      cookies.set("sid", sid, sessionCookie);
 
       // 跳到资料页，提示用户完善资料
       // 方案 A：第三方注册拿不到性别，先让用户补全，再进站
       return redirect("/complete-profile?from=oauth");
-
     }
 
   } catch (err: any) {
-    console.error("OAuth 回调失败", err);
-    return redirect(`/login?error=${encodeURIComponent(err.message || "oauth_callback_failed")}`);
+    console.error("OAuth 回调失败", { provider, message: err?.message, stack: err?.stack });
+    // detail 带具体报错（如 QQ 错误码/描述），登录页展示给用户，便于定位
+    const detail = encodeURIComponent(err instanceof Error ? err.message : String(err));
+    return redirect(`/login?error=oauth_callback_failed&detail=${detail}`);
   }
 };
