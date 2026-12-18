@@ -3,6 +3,7 @@ import { maskSensitive } from "../../utils/filter";
 import Header from "../../components/Header.astro";
 import Layout from "../../layouts/Layout.astro";
 import { getMatchDetails, getChatMessages, getUserByUsername, getSensitiveWords } from "../../db";
+import { formatDateTime } from "../../utils/datetime";
 
 const words = await getSensitiveWords(Astro.request);
 const username = Astro.locals.username;
@@ -47,7 +48,7 @@ const currentUserId = currentUser?.id;
             return (
               <div class={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
               <span class="text-xs text-gray-500 mb-1 ml-1 mr-1">
-                {isMe ? "我" : maskSensitive(msg.sender_name, words)} • {new Date(msg.created_at + 'Z').toLocaleString('zh-CN')}
+                {isMe ? "我" : maskSensitive(msg.sender_name, words)} • {new Date(formatDateTime(msg.created_at) + 'Z').toLocaleString('zh-CN')}
               </span>
               <div class={`px-4 py-2 rounded-lg max-w-[80%] break-words ${isMe ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-white border border-gray-200 text-gray-800 rounded-tl-none'}`}>
                 {maskSensitive(msg.content, words)}

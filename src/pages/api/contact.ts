@@ -1,28 +1,47 @@
 import type { APIRoute } from "astro";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
+import { isValidEmail } from "../../utils/email";
+import { parseText, LIMITS } from "../../utils/validation";
 
 export const post: APIRoute = async ({ request }) => {
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
 
   const form = await request.formData();
-  let nickname = form.get("nickname")?.toString().trim();
-  const email = form.get("email")?.toString().trim() || null;
-  const message = form.get("message")?.toString().trim();
+  const raw = (key: string): string | null => {
+    const v = form.get(key);
+    if (typeof v !== "string") return null;
+    const t = v.trim();
+    return t === "" ? null : t;
+  };
 
-  if (!message) {
+  const message = parseText(raw("message"), LIMITS.textMax);
+  const nickname = parseText(raw("nickname"), LIMITS.nicknameMax);
+  const emailRaw = raw("email");
+
+  // 服务端校验：留言必填且不超长；邮箱选填，填写则必须是合法格式
+  if (!message.value || !message.ok || !nickname.ok) {
     return new Response(null, { status: 302, headers: { Location: "/?contact=error" } });
   }
 
+  let email: string | null = null;
+  if (emailRaw) {
+    if (!isValidEmail(emailRaw) || emailRaw.length > LIMITS.emailMax) {
+      return new Response(null, { status: 302, headers: { Location: "/?contact=error" } });
+    }
+    email = emailRaw;
+  }
+
   // 如果未填昵称，生成一个随机唯一昵称
-  if (!nickname) {
-    nickname = `匿名用户_${Date.now().toString().slice(-4)}`;
+  let nicknameValue = nickname.value;
+  if (!nicknameValue) {
+    nicknameValue = `匿名用户_${Date.now().toString().slice(-4)}`;
   }
 
   try {
     await SITE_DB.prepare(
       "INSERT INTO messages (nickname, email, message) VALUES (?1, ?2, ?3)"
-    ).bind(nickname, email, message).run();
+    ).bind(nicknameValue, email, message.value).run();
 
     return new Response(null, { status: 302, headers: { Location: "/?contact=success" } });
   } catch (error) {

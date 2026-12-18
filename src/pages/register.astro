@@ -11,6 +11,10 @@ let showResendLink = false;
 
 if (errorCode === "gender") errorMsg = "请选择性别（男 / 女）。";
 if (errorCode === "invalid") errorMsg = "输入无效，密码至少需要6位，且必须填写邮箱。";
+if (errorCode === "invalid_username") errorMsg = "用户名需为 3–20 位字母、数字、下划线、中文或点 / 短横线，不含空格。";
+if (errorCode === "invalid_password") errorMsg = "密码长度需为 6–128 位。";
+if (errorCode === "invalid_email") errorMsg = "请填写正确的邮箱地址。";
+if (errorCode === "gender") errorMsg = "请选择性别（男 / 女）。";
 if (errorCode === "taken") errorMsg = "该用户名已被占用，请换一个。";
 if (errorCode === "email_taken") errorMsg = "该邮箱已被注册并激活，请直接登录或使用其他邮箱。";
 if (errorCode === "email_unverified") {

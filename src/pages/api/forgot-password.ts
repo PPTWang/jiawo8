@@ -1,8 +1,9 @@
 import type { APIRoute } from "astro";
 import { getUserByEmail, setResetToken } from "../../db";
+import { normalizeEmail, isValidEmail } from "../../utils/email";
 import { sendMail } from "../../utils/mailer";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
-import { normalizeEmail } from "../../utils/email";   // ← 新增
+import { LIMITS } from "../../utils/validation";
 
 export const post: APIRoute = async ({ request }) => {
   const runtime = getRuntime(request);
@@ -12,18 +13,19 @@ export const post: APIRoute = async ({ request }) => {
   const form = await request.formData();
   const email = normalizeEmail(form.get("email"));
 
-  if (!email) {
+  // 邮箱格式不合法时直接静默返回，不查库（防枚举）
+  if (!email || !isValidEmail(email) || email.length > LIMITS.emailMax) {
     return new Response(null, { status: 302, headers: { Location: "/forgot-password?success=1" } });
   }
 
   const user = await getUserByEmail(request, email);
-  
+
   if (user) {
     const token = crypto.randomUUID();
     await setResetToken(request, email, token);
-    
+
     const resetUrl = `https://${domain}/reset-password?token=${token}`;
-    
+
     // 使用全局 sendMail
     const mailResult = await sendMail(request, {
       to: email,
@@ -31,7 +33,7 @@ export const post: APIRoute = async ({ request }) => {
       action: "reset_password",
       html: `<p>您好 ${user.username}，</p><p>请点击下方链接重置密码（1小时内有效）：</p><p><a href="${resetUrl}">${resetUrl}</a></p>`,
     });
-    
+
     if (!mailResult.success && !mailResult.throttled) {
       console.error("发送重置邮件失败:", mailResult.error);
     }

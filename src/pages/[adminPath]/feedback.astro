@@ -1,6 +1,7 @@
 ---
 import Layout from "../../layouts/Layout.astro";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
+import { formatDateTime } from "../../utils/datetime";
 
 const runtime = getRuntime(Astro.request);
 const env = runtime?.env as Record<string, string> | undefined;

@@ -1,9 +1,10 @@
 import type { APIRoute } from "astro";
 import { hashPassword } from "../../utils/auth";
 import { createUser, getUserByUsername, getUserByEmail, setVerificationToken } from "../../db";
-import { normalizeEmail } from "../../utils/email";
+import { normalizeEmail, isValidEmail } from "../../utils/email";
 import { sendMail } from "../../utils/mailer";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
+import { isValidUsername, LIMITS } from "../../utils/validation";
 
 export const post: APIRoute = async ({ request }) => {
   const runtime = getRuntime(request);
@@ -11,16 +12,21 @@ export const post: APIRoute = async ({ request }) => {
   const domain = env?.PUBLIC_DOMAIN || "jiawo8.com";
 
   const form = await request.formData();
-  const username = form.get("username")?.toString().trim();
-  const password = form.get("password")?.toString();
+  const username = form.get("username")?.toString().trim() || "";
+  const password = form.get("password")?.toString() || "";
   const email = normalizeEmail(form.get("email"));
   const gender = form.get("gender")?.toString().trim();
 
-  if (!username || !password || password.length < 6 || !email) {
-    return new Response(null, { status: 302, headers: { Location: "/register?error=invalid" } });
+  // 服务端白名单校验：用户名格式、密码长度、邮箱格式、性别枚举
+  if (!isValidUsername(username)) {
+    return new Response(null, { status: 302, headers: { Location: "/register?error=invalid_username" } });
   }
-
-  // 性别注册后不可修改，这里必须严格限定为 male / female
+  if (password.length < LIMITS.passwordMin || password.length > LIMITS.passwordMax) {
+    return new Response(null, { status: 302, headers: { Location: "/register?error=invalid_password" } });
+  }
+  if (!email || !isValidEmail(email) || email.length > LIMITS.emailMax) {
+    return new Response(null, { status: 302, headers: { Location: "/register?error=invalid_email" } });
+  }
   if (gender !== "male" && gender !== "female") {
     return new Response(null, { status: 302, headers: { Location: "/register?error=gender" } });
   }
@@ -62,7 +68,7 @@ export const post: APIRoute = async ({ request }) => {
   await setVerificationToken(request, userId, token);
 
   const verifyUrl = `https://${domain}/verify?token=${token}`;
-  
+
   // 使用全局 sendMail（限流已在内部自动处理）
   const mailResult = await sendMail(request, {
     to: email,

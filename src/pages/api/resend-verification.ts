@@ -1,8 +1,9 @@
 import type { APIRoute } from "astro";
 import { getUserByEmail, setVerificationToken } from "../../db";
+import { normalizeEmail, isValidEmail } from "../../utils/email";
 import { sendMail } from "../../utils/mailer";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
-import { normalizeEmail } from "../../utils/email";   // ← 新增
+import { LIMITS } from "../../utils/validation";
 
 export const post: APIRoute = async ({ request }) => {
   const runtime = getRuntime(request);
@@ -12,7 +13,8 @@ export const post: APIRoute = async ({ request }) => {
   const form = await request.formData();
   const email = normalizeEmail(form.get("email"));
 
-  if (!email) {
+  // 邮箱格式不合法时直接静默返回，不查库（防枚举）
+  if (!email || !isValidEmail(email) || email.length > LIMITS.emailMax) {
     return new Response(null, { status: 302, headers: { Location: "/resend-verification?success=1" } });
   }
 
@@ -24,7 +26,7 @@ export const post: APIRoute = async ({ request }) => {
     await setVerificationToken(request, user.id, token);
 
     const verifyUrl = `https://${domain}/verify?token=${token}`;
-    
+
     // 使用全局 sendMail
     const mailResult = await sendMail(request, {
       to: email,
@@ -34,7 +36,7 @@ export const post: APIRoute = async ({ request }) => {
     });
 
     if (!mailResult.success && !mailResult.throttled) {
-       console.error("重发验证邮件失败:", mailResult.error);
+      console.error("重发验证邮件失败:", mailResult.error);
     }
   }
 

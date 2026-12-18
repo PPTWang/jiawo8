@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { getMatchDetails, sendChatMessage, getUserByUsername } from "../../db";
+import { parseText, LIMITS } from "../../utils/validation";
 
 export const post: APIRoute = async ({ request, locals }) => {
   const username = locals.username;
@@ -8,15 +9,18 @@ export const post: APIRoute = async ({ request, locals }) => {
   }
 
   const form = await request.formData();
-  const matchIdStr = form.get("match_id");
-  const content = form.get("content")?.toString().trim();
+  const matchIdStr = form.get("match_id")?.toString();
+  const content = parseText(form.get("content"), LIMITS.textMax);
 
-  if (!matchIdStr || !content) {
+  if (!matchIdStr || !content.value || !content.ok) {
     return new Response(null, { status: 302, headers: { Location: `/chat/${matchIdStr || ""}?error=empty` } });
   }
 
-  const matchId = parseInt(matchIdStr.toString(), 10);
-  
+  const matchId = parseInt(matchIdStr, 10);
+  if (Number.isNaN(matchId)) {
+    return new Response(null, { status: 302, headers: { Location: "/matches" } });
+  }
+
   // 验证权限：确认当前用户属于这个 match
   const match = await getMatchDetails(request, matchId, username);
   if (!match) {
@@ -27,7 +31,7 @@ export const post: APIRoute = async ({ request, locals }) => {
   // 获取当前用户的 ID
   const currentUser = await getUserByUsername(request, username);
   if (currentUser) {
-    await sendChatMessage(request, matchId, currentUser.id, content);
+    await sendChatMessage(request, matchId, currentUser.id, content.value);
   }
 
   // 发送成功后，刷新当前聊天页面

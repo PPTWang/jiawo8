@@ -1,8 +1,8 @@
 ---
-import { getProfile, getUserOAuths } from "../db";
-import { normalizeWeiboUrl } from "../utils/weibo";
 import Header from "../components/Header.astro";
 import Layout from "../layouts/Layout.astro";
+import { getProfile, getUserOAuths } from "../db";
+import { normalizeWeiboUrl } from "../utils/weibo";
 
 const username = Astro.locals.username;
 const profile = username ? await getProfile(Astro.request, username) : null;
@@ -20,7 +20,10 @@ const bindErrors: Record<string, string> = {
   invalid_state: "授权链接已失效，请重新点击\"去绑定\"。",
   bind_failed: "绑定失败，请稍后重试。"
 };
-const bindError = errorCode ? (bindErrors[errorCode] ?? "绑定失败，请稍后重试。") : "";
+const bindError = errorCode && bindErrors[errorCode] ? bindErrors[errorCode] : "";
+const profileError = errorCode && !bindErrors[errorCode]
+  ? "提交内容不符合要求，请检查昵称、简介、所在地长度及出生日期格式。"
+  : "";
 
 const privacyOptions = [
   { value: 0, label: "所有人可见" },
@@ -43,7 +46,6 @@ try {
 const weiboExtra = oauthProfiles.weibo ?? null;
 // 老数据里可能存成了 "https://abc/" 这种，展示前统一纠正
 const weiboHomepage = normalizeWeiboUrl(weiboExtra?.url || "");
-
 const qqExtra = oauthProfiles.qq ?? null;
 ---
 
@@ -62,7 +64,8 @@ const qqExtra = oauthProfiles.qq ?? null;
           {upload && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">头像上传成功！</p>}
           {boundMsg && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">第三方账号绑定成功！</p>}
           {unboundMsg && <p class="mb-4 text-green-600 bg-green-50 p-2 rounded">第三方账号已解绑。</p>}
-          {errorCode && <p class="mb-4 text-red-600 bg-red-50 border border-red-100 p-3 rounded text-sm leading-relaxed"><strong>绑定失败：</strong>{bindError}</p>}
+          {bindError && <p class="mb-4 text-red-600 bg-red-50 border border-red-100 p-3 rounded text-sm leading-relaxed"><strong>绑定失败：</strong>{bindError}</p>}
+          {profileError && <p class="mb-4 text-red-600 bg-red-50 border border-red-100 p-3 rounded text-sm leading-relaxed">{profileError}</p>}
 
           <!-- 头像 (强制公开) -->
           <div class="mb-6 flex items-center gap-4 bg-gray-50 p-4 rounded-lg border border-gray-100">
@@ -84,7 +87,7 @@ const qqExtra = oauthProfiles.qq ?? null;
           <!-- 账号绑定模块 -->
           <div class="mb-6 bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
             <h2 class="font-bold text-gray-800 mb-3">第三方账号绑定</h2>
-            <p class="text-xs text-gray-500 mb-3 -mt-2">绑定后会自动读取并保存资料：微博取昵称、主页、简介、所在地和头像，QQ 取昵称、性别、地区和头像（QQ 号腾讯不对外提供）。资料页只展示微博主页和 QQ 昵称，头像可一键设为本站头像。</p>
+            <p class="text-xs text-gray-500 mb-3 -mt-2">绑定后会自动读取并保存资料：微博取昵称、主页、简介、所在地和头像，QQ 取昵称、性别、地区和头像（QQ 号腾讯不对外提供）。资料页只展示微博主页和 QQ 昵称，两者都受右侧隐私开关控制（所有人 / 仅配对好友 / 仅自己）；头像可一键设为本站头像。</p>
             <div class="flex flex-wrap gap-4">
               {providers.map(p => {
                 const isBound = boundProviders.includes(p.id);
@@ -113,7 +116,7 @@ const qqExtra = oauthProfiles.qq ?? null;
             <div class="bg-gray-50 p-4 rounded border border-gray-200">
               <label class="block font-medium">昵称</label>
               <p class="text-xs text-gray-500 mt-1 mb-2">昵称强制所有人可见。</p>
-              <input name="nickname" type="text" value={profile.nickname ?? ""} class="w-full border rounded px-3 py-2" />
+              <input name="nickname" type="text" maxlength="20" value={profile.nickname ?? ""} class="w-full border rounded px-3 py-2" />
               <input type="hidden" name="privacy_nickname" value="0" />
             </div>
 
@@ -181,7 +184,7 @@ const qqExtra = oauthProfiles.qq ?? null;
                   ))}
                 </select>
               </div>
-              <textarea name="bio" rows="3" class="mt-2 w-full border rounded px-3 py-2">{profile.bio ?? ""}</textarea>
+              <textarea name="bio" rows="3" maxlength="300" class="mt-2 w-full border rounded px-3 py-2">{profile.bio ?? ""}</textarea>
             </div>
 
             <!-- 兴趣爱好 -->
@@ -194,8 +197,8 @@ const qqExtra = oauthProfiles.qq ?? null;
                   ))}
                 </select>
               </div>
-              <input name="interests" type="text" value={profile.interests ?? ""} placeholder="多个爱好用英文逗号分隔" class="mt-2 w-full border rounded px-3 py-2" />
-            <p class="mt-1 text-xs text-gray-500">多个爱好用英文逗号分隔。</p>
+              <input name="interests" type="text" maxlength="100" value={profile.interests ?? ""} placeholder="多个爱好用英文逗号分隔" class="mt-2 w-full border rounded px-3 py-2" />
+              <p class="mt-1 text-xs text-gray-500">多个爱好用英文逗号分隔。</p>
             </div>
 
             <!-- 第三方账号展示与隐私：微博展示主页链接，QQ 展示昵称 -->

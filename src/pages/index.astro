@@ -3,6 +3,7 @@ import Header from "../components/Header.astro";
 import Layout from "../layouts/Layout.astro";
 import { getLatestUsers, getFeaturedMessages, getSensitiveWords } from "../db";
 import { maskSensitive } from "../utils/filter";
+import { formatDate } from "../utils/datetime";
 
 const words = await getSensitiveWords(Astro.request);
 const username = Astro.locals.username;
@@ -28,7 +29,7 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
           <div class="inline-flex items-center gap-2 mx-8 text-sm text-yellow-800">
             <span class="font-bold">💬 {maskSensitive(msg.nickname, words)}:</span>
             <span>{maskSensitive(msg.message, words)}</span>
-            <span class="text-xs text-yellow-600 opacity-70">({new Date(msg.time_created + 'Z').toLocaleDateString()})</span>
+            <span class="text-xs text-yellow-600 opacity-70">({new Date(formatDate(msg.time_created) + 'Z').toLocaleDateString()})</span>
           </div>
         ))}
         {/* 复制一遍数据以实现无缝滚动 */}
@@ -36,7 +37,7 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
           <div class="inline-flex items-center gap-2 mx-8 text-sm text-yellow-800">
             <span class="font-bold">💬 {maskSensitive(msg.nickname, words)}:</span>
             <span>{maskSensitive(msg.message, words)}</span>
-            <span class="text-xs text-yellow-600 opacity-70">({new Date(msg.time_created + 'Z').toLocaleDateString()})</span>
+            <span class="text-xs text-yellow-600 opacity-70">({new Date(formatDate(msg.time_created) + 'Z').toLocaleDateString()})</span>
           </div>
         ))}
       </div>
@@ -138,16 +139,16 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
         <div class="input-group grid sm:grid-cols-2 gap-4">
           <div>
             <label>您的昵称 (选填)</label>
-            <input type="text" name="nickname" placeholder="不填则自动生成" />
+            <input type="text" name="nickname" maxlength="20" placeholder="不填则自动生成" />
           </div>
           <div>
             <label>您的联系方式 (选填)</label>
-            <input type="email" name="email" placeholder="留下邮箱方便回复您" />
+            <input type="email" name="email" maxlength="254" placeholder="留下邮箱方便回复您" />
           </div>
         </div>
         <div class="input-group">
           <label>您的意见建议 <span class="text-red-500">*</span></label>
-          <textarea name="message" rows="4" required placeholder="请在这里写下您的想法..."></textarea>
+          <textarea name="message" rows="4" maxlength="500" required placeholder="请在这里写下您的想法..."></textarea>
         </div>
         <button type="submit" class="btn btn-primary w-full sm:w-auto">提交反馈</button>
       </form>
