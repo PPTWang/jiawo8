@@ -2,8 +2,9 @@
 import { maskSensitive } from "../utils/filter";
 import Header from "../components/Header.astro";
 import Layout from "../layouts/Layout.astro";
-import { getMatches } from "../db";
+import { getMatches, getSensitiveWords } from "../db";
 
+const words = await getSensitiveWords(Astro.request);
 const username = Astro.locals.username;
 let matches = [];
 
@@ -38,19 +39,24 @@ const fmtDate = (s: string) => {
                 {matches.map((m) => (
                   <div class="user-card">
                     <div class="avatar">
-                      {m.avatar_url ? (
-                        <img src={m.avatar_url} alt="avatar" loading="lazy" />
-                      ) : (
-                        (m.nickname || m.username).charAt(0).toUpperCase()
+                      <span class="initial">{(m.nickname || m.username).charAt(0).toUpperCase()}</span>
+                      {m.avatar_url && (
+                        <img
+                          src={m.avatar_url}
+                          alt="avatar"
+                          loading="lazy"
+                          referrerpolicy="no-referrer"
+                          onerror="this.remove()"
+                        />
                       )}
                     </div>
                     <h3>
                       <a href={`/user/${m.username}`} class="hover:underline hover:text-indigo-600">
-                        {maskSensitive(m.nickname || m.username)}
+                        {maskSensitive(m.nickname || m.username, words)}
                       </a>
                     </h3>
-                    {m.location && <p class="loc">📍 {maskSensitive(m.location)}</p>}
-                    {m.bio && <p class="bio">{maskSensitive(m.bio)}</p>}
+                    {m.location && <p class="loc">📍 {maskSensitive(m.location, words)}</p>}
+                    {m.bio && <p class="bio">{maskSensitive(m.bio, words)}</p>}
 
                     <div class="action">
                       <a href={`/chat/${m.match_id}`} class="btn-add">发消息</a>
@@ -81,8 +87,9 @@ const fmtDate = (s: string) => {
   .matches { margin: 0 0 3rem; }
   .user-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
   .user-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 1.25rem; text-align: center; display: flex; flex-direction: column; align-items: center; }
-  .avatar { width: 64px; height: 64px; background: #e0e7ff; color: #4f46e5; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; margin-bottom: 0.75rem; overflow: hidden; }
-  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .avatar { position: relative; width: 64px; height: 64px; background: #e0e7ff; color: #4f46e5; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; margin-bottom: 0.75rem; overflow: hidden; }
+  .avatar .initial { line-height: 1; }
+  .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .user-card h3 { font-weight: 600; font-size: 1.1rem; margin-bottom: 0.25rem; }
   .user-card .loc { font-size: 0.8rem; color: #6b7280; margin-bottom: 0.5rem; }
   .user-card .bio { font-size: 0.85rem; color: #4b5563; margin-bottom: 1rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

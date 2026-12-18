@@ -1,17 +1,20 @@
-// src/utils/filter.ts
+// 敏感词表由数据库 `sensitive_words` 维护，后台可批量增减；
+// 本文件只负责按给定词表做等长星号脱敏，不再内置固定词表。
 
-// 在这里添加你需要过滤的敏感词
-const SENSITIVE_WORDS = ["傻逼", "垃圾", "测试", "sb", "fuck"];
+// 转义正则元字符，避免词表里出现 . * + 等字符时被当成正则语法
+function escapeRegExp(word: string): string {
+  return word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
-export function maskSensitive(text: string | null | undefined): string {
+export function maskSensitive(
+  text: string | null | undefined,
+  words: string[] = []
+): string {
   if (!text) return "";
-  
-  let result = text;
-  // 构建正则，例如 /傻逼|垃圾|测试|sb|fuck/gi
-  const regex = new RegExp(SENSITIVE_WORDS.join("|"), "gi");
-  
-  // 将匹配到的词替换为等长的星号
-  result = result.replace(regex, (match) => "*".repeat(match.length));
-  
-  return result;
+
+  const list = [...new Set(words.map((w) => w.trim()).filter(Boolean))];
+  if (list.length === 0) return text;
+
+  const regex = new RegExp(list.map(escapeRegExp).join("|"), "gi");
+  return text.replace(regex, (match) => "*".repeat(match.length));
 }

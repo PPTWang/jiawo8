@@ -1,9 +1,10 @@
 ---
 import Header from "../../components/Header.astro";
 import Layout from "../../layouts/Layout.astro";
-import { getPublicProfile, checkMatchStatus } from "../../db";
+import { getPublicProfile, checkMatchStatus, getSensitiveWords } from "../../db";
 import { processPrivacy } from "../../utils/privacy";
 
+const words = await getSensitiveWords(Astro.request);
 const currentUsername = Astro.locals.username;
 const targetUsername = Astro.params.username;
 
@@ -25,11 +26,12 @@ if (currentUsername && !isMe) {
 }
 
 const displayProfile = processPrivacy(
-  profile, 
-  profile, 
-  currentUsername, 
-  profile.username, 
-  !!matchId 
+  profile,
+  profile,
+  currentUsername,
+  profile.username,
+  !!matchId,
+  words
 );
 
 // 获取当前页面的绝对路径用于分享

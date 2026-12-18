@@ -1,13 +1,13 @@
 import { maskSensitive } from "./filter";
 import { normalizeWeiboUrl } from "./weibo";
 
-
 export function processPrivacy(
-  data: any, 
-  privacy: any, 
-  viewerUsername: string | null, 
+  data: any,
+  privacy: any,
+  viewerUsername: string | null,
   targetUsername: string,
-  isMatched: boolean
+  isMatched: boolean,
+  words: string[] = []
 ) {
   const isMe = viewerUsername === targetUsername;
   const result = { ...data };
@@ -20,7 +20,7 @@ export function processPrivacy(
     return true;
   };
 
-  // 1. 强制公开字段：username, nickname, avatar_url, gender 
+  // 1. 强制公开字段：username, nickname, avatar_url, gender
   // （这里不做任何隐藏处理，直接保留原值）
 
   // 2. 其他字段根据隐私设置判断
@@ -32,7 +32,7 @@ export function processPrivacy(
   if (!canSee(privacy.privacy_wechat)) result.wechat_name = null;
   if (!canSee(privacy.privacy_weibo)) result.weibo_name = null;
   if (!canSee(privacy.privacy_qq)) result.qq_name = null;
-  
+
   // 3.1 微博主页链接：同样受 privacy_weibo 控制
   result.weibo_url = null;
   try {
@@ -55,14 +55,14 @@ export function processPrivacy(
   }
 
   // 5. 敏感词处理
-  if (result.nickname) result.nickname = maskSensitive(result.nickname);
-  if (result.location) result.location = maskSensitive(result.location);
-  if (result.bio) result.bio = maskSensitive(result.bio);
-  if (result.interests) result.interests = maskSensitive(result.interests);
-  
-  if (result.wechat_name) result.wechat_name = maskSensitive(result.wechat_name);
-  if (result.weibo_name) result.weibo_name = maskSensitive(result.weibo_name);
-  if (result.qq_name) result.qq_name = maskSensitive(result.qq_name);
+  if (result.nickname) result.nickname = maskSensitive(result.nickname, words);
+  if (result.location) result.location = maskSensitive(result.location, words);
+  if (result.bio) result.bio = maskSensitive(result.bio, words);
+  if (result.interests) result.interests = maskSensitive(result.interests, words);
+
+  if (result.wechat_name) result.wechat_name = maskSensitive(result.wechat_name, words);
+  if (result.weibo_name) result.weibo_name = maskSensitive(result.weibo_name, words);
+  if (result.qq_name) result.qq_name = maskSensitive(result.qq_name, words);
 
   // 6. 展示名称：强制优先显示昵称，如果没有填昵称，直接显示用户名
   result.display_name = result.nickname || targetUsername;

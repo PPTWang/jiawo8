@@ -1,9 +1,10 @@
 ---
 import Header from "../components/Header.astro";
 import Layout from "../layouts/Layout.astro";
-import { getDiscoverableUser } from "../db";
+import { getDiscoverableUser, getSensitiveWords } from "../db";
 import { maskSensitive } from "../utils/filter";
 
+const words = await getSensitiveWords(Astro.request);
 const username = Astro.locals.username;
 const params = new URL(Astro.request.url).searchParams;
 const matched = params.get("matched") === "1";
@@ -50,17 +51,17 @@ if (username) {
 
                 <h3>
                   <a href={`/user/${user.username}`} class="hover:underline hover:text-indigo-600">
-                    {maskSensitive(user.nickname || user.username)}
+                    {maskSensitive(user.nickname || user.username, words)}
                   </a>
                 </h3>
 
-                {user.location && <p class="loc">📍 {maskSensitive(user.location)}</p>}
-                {user.bio && <p class="bio">{maskSensitive(user.bio)}</p>}
+                {user.location && <p class="loc">📍 {maskSensitive(user.location, words)}</p>}
+                {user.bio && <p class="bio">{maskSensitive(user.bio, words)}</p>}
 
                 {user.interests && (
                   <div class="tags">
                     {user.interests.split(',').map(i => i.trim()).filter(Boolean).map(i => (
-                      <span class="tag">{maskSensitive(i)}</span>
+                      <span class="tag">{maskSensitive(i, words)}</span>
                     ))}
                   </div>
                 )}

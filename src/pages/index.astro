@@ -1,9 +1,10 @@
 ---
 import Header from "../components/Header.astro";
 import Layout from "../layouts/Layout.astro";
-import { getLatestUsers, getFeaturedMessages } from "../db";
+import { getLatestUsers, getFeaturedMessages, getSensitiveWords } from "../db";
 import { maskSensitive } from "../utils/filter";
 
+const words = await getSensitiveWords(Astro.request);
 const username = Astro.locals.username;
 const site_name = import.meta.env.PUBLIC_SITE_NAME || "加我吧";
 const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE || "遇见有趣的人";
@@ -25,16 +26,16 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
       <div class="marquee-content">
         {featuredMessages.map(msg => (
           <div class="inline-flex items-center gap-2 mx-8 text-sm text-yellow-800">
-            <span class="font-bold">💬 {maskSensitive(msg.nickname)}:</span>
-            <span>{maskSensitive(msg.message)}</span>
+            <span class="font-bold">💬 {maskSensitive(msg.nickname, words)}:</span>
+            <span>{maskSensitive(msg.message, words)}</span>
             <span class="text-xs text-yellow-600 opacity-70">({new Date(msg.time_created + 'Z').toLocaleDateString()})</span>
           </div>
         ))}
         {/* 复制一遍数据以实现无缝滚动 */}
         {featuredMessages.map(msg => (
           <div class="inline-flex items-center gap-2 mx-8 text-sm text-yellow-800">
-            <span class="font-bold">💬 {maskSensitive(msg.nickname)}:</span>
-            <span>{maskSensitive(msg.message)}</span>
+            <span class="font-bold">💬 {maskSensitive(msg.nickname, words)}:</span>
+            <span>{maskSensitive(msg.message, words)}</span>
             <span class="text-xs text-yellow-600 opacity-70">({new Date(msg.time_created + 'Z').toLocaleDateString()})</span>
           </div>
         ))}
@@ -59,7 +60,7 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
       ) : (
         <div class="cta-group">
           <p class="intro">
-            遇见有趣的人。没有垃圾信息——只有真诚的连接。
+            遇见有趣的人。没有密码，没有垃圾信息——只有真诚的连接。
           </p>
           <div class="cta-row">
             <a href="/register" class="btn btn-primary">立即开始</a>
@@ -67,6 +68,22 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
           </div>
         </div>
       )}
+    </section>
+
+    <!-- 特性介绍 -->
+    <section class="features">
+      <div class="feature">
+        <h3>极速登录</h3>
+        <p>使用账号密码安全登录，无需繁琐步骤。</p>
+      </div>
+      <div class="feature">
+        <h3>真实资料</h3>
+        <p>展示你的兴趣、简介以及你想寻找的那个人。</p>
+      </div>
+      <div class="feature">
+        <h3>隐私保护</h3>
+        <p>你的数据只属于你。只有互相匹配的人才能聊天。</p>
+      </div>
     </section>
 
     <!-- 最新加入用户模块 -->
@@ -85,12 +102,12 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
               </div>
               <h3>
                 <a href={`/user/${u.username}`} class="hover:underline hover:text-indigo-600">
-                  {maskSensitive(u.nickname || u.username)}
+                  {maskSensitive(u.nickname || u.username, words)}
                 </a>
               </h3>
-              {u.location && <p class="loc">📍 {maskSensitive(u.location)}</p>}
-              {u.bio && <p class="bio">{maskSensitive(u.bio)}</p>}
-              
+              {u.location && <p class="loc">📍 {maskSensitive(u.location, words)}</p>}
+              {u.bio && <p class="bio">{maskSensitive(u.bio, words)}</p>}
+
               <div class="action">
                 {username ? (
                   <form method="POST" action="/api/discover">
@@ -107,7 +124,6 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
         </div>
       </section>
     )}
-
     <!-- 意见反馈板块 -->
     <section class="feedback-section">
       <div class="feedback-header">
@@ -136,6 +152,7 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
         <button type="submit" class="btn btn-primary w-full sm:w-auto">提交反馈</button>
       </form>
     </section>
+
   </main>
 </Layout>
 
@@ -160,12 +177,12 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
   .feature p { font-size: 0.9rem; color: #555; }
 
   /* 意见反馈板块样式 */
-  .feedback-section { 
-    margin: 3rem 0; 
-    background: #fff; 
-    border: 2px solid #e0e7ff; 
-    border-radius: 12px; 
-    padding: 2rem; 
+  .feedback-section {
+    margin: 3rem 0;
+    background: #fff;
+    border: 2px solid #e0e7ff;
+    border-radius: 12px;
+    padding: 2rem;
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
   }
   .feedback-header { text-align: center; margin-bottom: 1.5rem; }
@@ -173,8 +190,8 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
   .feedback-header p { font-size: 0.95rem; color: #6b7280; }
   .feedback-form { display: flex; flex-direction: column; gap: 1.25rem; }
   .input-group label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 0.4rem; color: #374151; }
-  .feedback-form input, .feedback-form textarea { 
-    width: 100%; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit; 
+  .feedback-form input, .feedback-form textarea {
+    width: 100%; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit;
     transition: border-color 0.2s, ring 0.2s;
   }
   .feedback-form input:focus, .feedback-form textarea:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); }

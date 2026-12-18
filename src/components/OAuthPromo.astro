@@ -2,7 +2,9 @@
 import Header from "./Header.astro";
 import Layout from "../layouts/Layout.astro";
 import { maskSensitive } from "../utils/filter";
-import type { OAuthMember } from "../db";
+import { getSensitiveWords, type OAuthMember } from "../db";
+
+const words = await getSensitiveWords(Astro.request);
 
 interface Props {
   provider: "weibo" | "qq";

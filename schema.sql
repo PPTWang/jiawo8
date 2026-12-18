@@ -181,3 +181,10 @@ CREATE TABLE IF NOT EXISTS featured_posts (
     url TEXT,
     created_at DATE
 );
+
+-- ---------- 敏感词 ----------
+CREATE TABLE IF NOT EXISTS sensitive_words (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    word TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

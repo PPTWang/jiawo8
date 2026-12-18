@@ -946,3 +946,65 @@ export async function countSearchUsers(
   return row?.total ?? 0;
 }
 
+// ============================================
+// 敏感词（数据库词表，后台批量增减）
+// ============================================
+
+// 隔离实例内短缓存，避免每次渲染都读 D1；增删后立即失效
+let sensitiveCache: { words: string[]; at: number } | null = null;
+const SENSITIVE_CACHE_TTL = 60 * 1000;
+
+export async function getSensitiveWords(request: Request): Promise<string[]> {
+  if (sensitiveCache && Date.now() - sensitiveCache.at < SENSITIVE_CACHE_TTL) {
+    return sensitiveCache.words;
+  }
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const result = await SITE_DB.prepare(
+    "SELECT word FROM sensitive_words ORDER BY id ASC"
+  ).all<{ word: string }>();
+  const words = (result.results || []).map((r) => r.word).filter(Boolean);
+  sensitiveCache = { words, at: Date.now() };
+  return words;
+}
+
+// 批量新增；自动去重、去空白，已存在的忽略
+export async function addSensitiveWords(
+  request: Request,
+  rawWords: string[]
+): Promise<{ added: number; skipped: number }> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const cleaned = [...new Set(rawWords.map((w) => w.trim()).filter(Boolean))];
+  let added = 0;
+  let skipped = 0;
+  for (const word of cleaned) {
+    try {
+      await SITE_DB.prepare(
+        "INSERT OR IGNORE INTO sensitive_words (word) VALUES (?1)"
+      )
+        .bind(word)
+        .run();
+      added++;
+    } catch {
+      skipped++;
+    }
+  }
+  sensitiveCache = null;
+  return { added, skipped };
+}
+
+// 按 id 批量删除
+export async function deleteSensitiveWords(
+  request: Request,
+  ids: number[]
+): Promise<void> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  for (const id of ids) {
+    await SITE_DB.prepare("DELETE FROM sensitive_words WHERE id = ?1")
+      .bind(id)
+      .run();
+  }
+  sensitiveCache = null;
+}
