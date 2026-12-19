@@ -84,18 +84,35 @@ function wordPattern(word: string): string {
   return chars.map(charPattern).join("(?:[\\s\\p{P}\\p{S}\\p{C}]{0,2})");
 }
 
+// 隔离实例内缓存：同一词表（同一数组引用，db 层 60s 缓存返回同一引用）
+// 只构建 / 编译一次正则，避免每条文本都重复拼片段、重新编译 RegExp。
+// 后台增删词后 db 层会清缓存并换数组引用，这里按引用自动失效重建。
+let cachedMasker: { words: string[]; regex: RegExp | null } | null = null;
+
+function buildRegex(list: string[]): RegExp | null {
+  const patterns = list.map(wordPattern).filter(Boolean);
+  if (patterns.length === 0) return null;
+  return new RegExp(`(?:${patterns.join("|")})`, "giu");
+}
+
+function getRegex(words: string[]): RegExp | null {
+  if (cachedMasker && cachedMasker.words === words) {
+    return cachedMasker.regex;
+  }
+  const list = [...new Set(words.map((w) => w.trim()).filter(Boolean))];
+  const regex = list.length === 0 ? null : buildRegex(list);
+  cachedMasker = { words, regex };
+  return regex;
+}
+
 export function maskSensitive(
   text: string | null | undefined,
   words: string[] = []
 ): string {
   if (!text) return "";
 
-  const list = [...new Set(words.map((w) => w.trim()).filter(Boolean))];
-  if (list.length === 0) return text;
+  const regex = getRegex(words);
+  if (regex === null) return text;
 
-  const patterns = list.map(wordPattern).filter(Boolean);
-  if (patterns.length === 0) return text;
-
-  const regex = new RegExp(`(?:${patterns.join("|")})`, "giu");
   return text.replace(regex, (match) => "*".repeat(match.length));
 }

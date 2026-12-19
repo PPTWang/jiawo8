@@ -16,6 +16,22 @@ const contactStatus = params.get("contact");
 // 获取数据（如果数据库查询报错，会导致页面空白，所以上面必须加字段）
 const latestUsers = await getLatestUsers(Astro.request, username);
 const featuredMessages = await getFeaturedMessages(Astro.request);
+
+// 预脱敏一次并在模板里复用：跑马灯副本不再对同一文本重复脱敏，
+// 正则本身已在 filter 层按词表缓存，这里只做单次扫描。
+const marquee = featuredMessages.map((msg) => ({
+  nickname: maskSensitive(msg.nickname, words),
+  message: maskSensitive(msg.message, words),
+  date: formatDate(msg.time_created),
+}));
+const latestCards = latestUsers.map((u) => ({
+  id: u.id,
+  username: u.username,
+  avatar_url: u.avatar_url,
+  name: maskSensitive(u.nickname || u.username, words),
+  location: u.location ? maskSensitive(u.location, words) : null,
+  bio: u.bio ? maskSensitive(u.bio, words) : null,
+}));
 ---
 
 <Layout>
@@ -25,19 +41,19 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
   {featuredMessages.length > 0 && (
     <div class="featured-marquee bg-yellow-50 border-b border-yellow-200 py-3 overflow-hidden">
       <div class="marquee-content">
-        {featuredMessages.map(msg => (
+        {marquee.map(msg => (
           <div class="inline-flex items-center gap-2 mx-8 text-sm text-yellow-800">
-            <span class="font-bold">💬 {maskSensitive(msg.nickname, words)}:</span>
-            <span>{maskSensitive(msg.message, words)}</span>
-            <span class="text-xs text-yellow-600 opacity-70">({new Date(formatDate(msg.time_created) + 'Z').toLocaleDateString()})</span>
+            <span class="font-bold">💬 {msg.nickname}:</span>
+            <span>{msg.message}</span>
+            <span class="text-xs text-yellow-600 opacity-70">({msg.date})</span>
           </div>
         ))}
         {/* 复制一遍数据以实现无缝滚动 */}
-        {featuredMessages.map(msg => (
+        {marquee.map(msg => (
           <div class="inline-flex items-center gap-2 mx-8 text-sm text-yellow-800">
-            <span class="font-bold">💬 {maskSensitive(msg.nickname, words)}:</span>
-            <span>{maskSensitive(msg.message, words)}</span>
-            <span class="text-xs text-yellow-600 opacity-70">({new Date(formatDate(msg.time_created) + 'Z').toLocaleDateString()})</span>
+            <span class="font-bold">💬 {msg.nickname}:</span>
+            <span>{msg.message}</span>
+            <span class="text-xs text-yellow-600 opacity-70">({msg.date})</span>
           </div>
         ))}
       </div>
@@ -92,23 +108,23 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
       <section class="latest-users">
         <h2>最新加入</h2>
         <div class="user-grid">
-          {latestUsers.map(u => (
+          {latestCards.map(u => (
             <div class="user-card">
               <div class="avatar">
                 {u.avatar_url ? (
                   <img src={u.avatar_url} alt="avatar" />
                 ) : (
-                  (u.nickname || u.username).charAt(0).toUpperCase()
+                  u.name.charAt(0).toUpperCase()
                 )}
               </div>
               <h3>
                 <a href={`/user/${u.username}`} class="hover:underline hover:text-indigo-600">
-                  {maskSensitive(u.nickname || u.username, words)}
+                  {u.name}
                 </a>
               </h3>
-              {u.location && <p class="loc">📍 {maskSensitive(u.location, words)}</p>}
-              {u.bio && <p class="bio">{maskSensitive(u.bio, words)}</p>}
-
+              {u.location && <p class="loc">📍 {u.location}</p>}
+              {u.bio && <p class="bio">{u.bio}</p>}
+              
               <div class="action">
                 {username ? (
                   <form method="POST" action="/api/discover">
@@ -178,12 +194,12 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
   .feature p { font-size: 0.9rem; color: #555; }
 
   /* 意见反馈板块样式 */
-  .feedback-section {
-    margin: 3rem 0;
-    background: #fff;
-    border: 2px solid #e0e7ff;
-    border-radius: 12px;
-    padding: 2rem;
+  .feedback-section { 
+    margin: 3rem 0; 
+    background: #fff; 
+    border: 2px solid #e0e7ff; 
+    border-radius: 12px; 
+    padding: 2rem; 
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
   }
   .feedback-header { text-align: center; margin-bottom: 1.5rem; }
@@ -191,14 +207,14 @@ const featuredMessages = await getFeaturedMessages(Astro.request);
   .feedback-header p { font-size: 0.95rem; color: #6b7280; }
   .feedback-form { display: flex; flex-direction: column; gap: 1.25rem; }
   .input-group label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 0.4rem; color: #374151; }
-  .feedback-form input, .feedback-form textarea {
-    width: 100%; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit;
+  .feedback-form input, .feedback-form textarea { 
+    width: 100%; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit; 
     transition: border-color 0.2s, ring 0.2s;
   }
   .feedback-form input:focus, .feedback-form textarea:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); }
   .alert { padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1.5rem; font-size: 0.9rem; font-weight: 500; text-align: center; }
   .alert.success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
-  .alert.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  .alert.error { background: #fef2f2; color: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
 
   /* 最新用户样式 */
   .latest-users { margin: 3rem 0; }
