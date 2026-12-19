@@ -1,8 +1,13 @@
 ---
+import { getSiteSettings, getUserOAuths } from "../db";
+import OAuthButtons from "./OAuthButtons.astro";
+
 const data = Astro.locals;
+const settings = await getSiteSettings(Astro.request);
 const site_owner = import.meta.env.PUBLIC_SITE_OWNER;
-const site_name = import.meta.env.PUBLIC_SITE_NAME || "加我吧";
-const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE_TITLECASE || "遇见有趣的人";
+const site_name = settings.site_name;
+const site_tagline = settings.tagline;
+const bound = data.username ? await getUserOAuths(Astro.request, data.username) : [];
 ---
 
 <header class="bg-gray-900 text-white py-4">
@@ -46,6 +51,9 @@ const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE_TITLECASE || "遇见有
                             </li>
                         ) : null}
                         <li>
+                            <OAuthButtons loggedIn={true} bound={bound} variant="header" />
+                        </li>
+                        <li>
                             <button type="button" class="js-logout bg-indigo-600 px-3 py-1 rounded hover:bg-indigo-700 text-white cursor-pointer">退出登录</button>
                         </li>
                     </>
@@ -56,6 +64,9 @@ const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE_TITLECASE || "遇见有
                         </li>
                         <li>
                             <a href="/register" class="bg-indigo-600 px-3 py-1 rounded hover:bg-indigo-700 text-white">注册</a>
+                        </li>
+                        <li>
+                            <OAuthButtons loggedIn={false} variant="header" />
                         </li>
                     </>
                 )

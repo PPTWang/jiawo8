@@ -1,14 +1,17 @@
 ---
 import Header from "../components/Header.astro";
 import Layout from "../layouts/Layout.astro";
-import { getLatestUsers, getFeaturedMessages, getSensitiveWords } from "../db";
+import OAuthButtons from "../components/OAuthButtons.astro";
+import { getLatestUsers, getFeaturedMessages, getSensitiveWords, getSiteSettings, getUserOAuths } from "../db";
 import { maskSensitive } from "../utils/filter";
 import { formatDate } from "../utils/datetime";
 
 const words = await getSensitiveWords(Astro.request);
+const settings = await getSiteSettings(Astro.request);
 const username = Astro.locals.username;
-const site_name = import.meta.env.PUBLIC_SITE_NAME || "加我吧";
-const site_tagline = import.meta.env.PUBLIC_SITE_TAGLINE || "遇见有趣的人";
+const site_name = settings.site_name;
+const site_tagline = settings.tagline;
+const bound = username ? await getUserOAuths(Astro.request, username) : [];
 
 const params = new URL(Astro.request.url).searchParams;
 const contactStatus = params.get("contact");
@@ -69,6 +72,7 @@ const latestCards = latestUsers.map((u) => ({
           <div class="cta-row">
             <a href="/discover" class="btn btn-primary">去发现</a>
             <a href="/profile" class="btn btn-secondary">完善资料</a>
+            <OAuthButtons loggedIn={true} bound={bound} variant="page" />
           </div>
         </div>
       ) : (
@@ -79,10 +83,12 @@ const latestCards = latestUsers.map((u) => ({
           <div class="cta-row">
             <a href="/register" class="btn btn-primary">立即开始</a>
             <a href="/login" class="btn btn-secondary">登录</a>
+            <OAuthButtons loggedIn={false} variant="page" />
           </div>
         </div>
       )}
     </section>
+
     <!-- 最新加入用户模块 -->
     {latestUsers.length > 0 && (
       <section class="latest-users">
@@ -150,7 +156,7 @@ const latestCards = latestUsers.map((u) => ({
       </form>
     </section>
 
-    <!-- 特性介绍 -->
+        <!-- 特性介绍 -->
     <section class="features">
       <div class="feature">
         <h3>极速登录</h3>
@@ -210,7 +216,7 @@ const latestCards = latestUsers.map((u) => ({
   .feedback-form input:focus, .feedback-form textarea:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); }
   .alert { padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1.5rem; font-size: 0.9rem; font-weight: 500; text-align: center; }
   .alert.success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
-  .alert.error { background: #fef2f2; color: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  .alert.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
 
   /* 最新用户样式 */
   .latest-users { margin: 3rem 0; }
