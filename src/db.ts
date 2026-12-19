@@ -510,13 +510,14 @@ export async function getLatestUsers(
 ): Promise<DiscoverUser[]> {
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  
+
+  // 首页卡片只展示头像 / 昵称 / 所在地 / 简介，不读取兴趣、生日等未展示列
   let query = `
-    SELECT id, username, nickname, bio, interests, location, birthdate, avatar_url
+    SELECT id, username, nickname, bio, location, avatar_url
     FROM users
     WHERE is_active = 1 AND email_verified = 1
   `;
-  
+
   let stmt;
   if (currentUsername) {
     // 排除自己，只取最新的 6 个
@@ -526,7 +527,7 @@ export async function getLatestUsers(
     query += ` ORDER BY created_at DESC LIMIT 6`;
     stmt = SITE_DB.prepare(query);
   }
-  
+
   const result = await stmt.all<DiscoverUser>();
   return result.results || [];
 }

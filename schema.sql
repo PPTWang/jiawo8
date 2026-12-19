@@ -218,10 +218,11 @@ CREATE TABLE IF NOT EXISTS blocked_images (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 线上已有库（建表时缺复核字段）按需执行：
--- ALTER TABLE blocked_images ADD COLUMN review_status TEXT NOT NULL DEFAULT 'pending';
--- ALTER TABLE blocked_images ADD COLUMN reviewed_by TEXT;
--- ALTER TABLE blocked_images ADD COLUMN reviewed_at TEXT;
--- ALTER TABLE blocked_images ADD COLUMN review_note TEXT;
+-- 首页 / 发现列表按启用且已验证过滤，补联合索引避免全表扫描
+CREATE INDEX IF NOT EXISTS idx_users_active_verified ON users (is_active, email_verified);
+
+-- 首页精选留言按 is_featured 过滤并按时间倒序，补索引避免全表扫描
+CREATE INDEX IF NOT EXISTS idx_messages_featured ON messages (is_featured, time_created DESC);
+
 
 

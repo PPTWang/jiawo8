@@ -89,7 +89,29 @@ export const onRequest: MiddlewareHandler<Response> = async function onRequest(
     }
   }
 
-  const response = await next();
+    const response = await next();
+
+  // 统一安全响应头（页面、API、静态资源一并加上）
+  const csp = [
+    "default-src 'self'",
+    // Astro 的 define:vars 会注入内联引导脚本，需放行 inline；脚本数据经 JSON 序列化并转义 </script>
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' https://avatar.jiawo8.com data:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join("; ");
+
+  response.headers.set("Content-Security-Policy", csp);
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Referrer-Policy", "no-referrer-when-downgrade");
+  // HSTS 仅在 HTTPS 下生效；本地 http://localhost 不受影响
+  response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
 
   // 搜索结果是按条件拼出来的页面，不让搜索引擎收录，避免变成一堆低质量重复页
   if (pathname === "/search") {
