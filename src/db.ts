@@ -1139,3 +1139,149 @@ export async function reviewBlockedImage(
     .run();
   return getBlockedImage(request, id);
 }
+
+// 后台：用户管理
+export interface AdminUserRow {
+  id: number;
+  username: string;
+  nickname: string | null;
+  gender: string | null;
+  location: string | null;
+  email: string | null;
+  email_verified: number;
+  is_active: number;
+  created_at: string;
+  has_weibo: number;
+  has_qq: number;
+}
+
+const ADMIN_USER_PAGE_SIZE = 20;
+
+function adminUserWhere(keyword?: string): {
+  where: string;
+  binds: (string | number)[];
+} {
+  const kw = keyword?.trim();
+  if (kw) {
+    return {
+      where: "WHERE u.username LIKE ?1 OR u.nickname LIKE ?1",
+      binds: [`%${kw}%`],
+    };
+  }
+  return { where: "", binds: [] };
+}
+
+export async function listAdminUsers(
+  request: Request,
+  offset = 0,
+  keyword?: string,
+  limit = ADMIN_USER_PAGE_SIZE
+): Promise<AdminUserRow[]> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const { where, binds } = adminUserWhere(keyword);
+  const sql = `
+    SELECT u.id, u.username, u.nickname, u.gender, u.location, u.email,
+           u.email_verified, u.is_active, u.created_at,
+           EXISTS (SELECT 1 FROM oauth_accounts oa WHERE oa.user_id = u.id AND oa.provider = 'weibo') AS has_weibo,
+           EXISTS (SELECT 1 FROM oauth_accounts oa WHERE oa.user_id = u.id AND oa.provider = 'qq') AS has_qq
+    FROM users u
+    ${where}
+    ORDER BY u.created_at DESC
+    LIMIT ? OFFSET ?
+  `;
+  binds.push(limit, offset);
+  const result = await SITE_DB.prepare(sql).bind(...binds).all<AdminUserRow>();
+  return result.results || [];
+}
+
+export async function countAdminUsers(
+  request: Request,
+  keyword?: string
+): Promise<number> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const { where, binds } = adminUserWhere(keyword);
+  const row = await SITE_DB.prepare(
+    `SELECT COUNT(*) AS total FROM users u ${where}`
+  )
+    .bind(...binds)
+    .first<{ total: number }>();
+  return row?.total ?? 0;
+}
+
+export async function setAdminUserActive(
+  request: Request,
+  userId: number,
+  active: boolean
+): Promise<void> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  await SITE_DB.prepare("UPDATE users SET is_active = ?1 WHERE id = ?2")
+    .bind(active ? 1 : 0, userId)
+    .run();
+}
+
+// 后台：站点设置（key-value）
+export interface SiteSettings {
+  site_name: string;
+  tagline: string;
+  contact_email: string;
+}
+
+function defaultSettings(): SiteSettings {
+  return {
+    site_name: import.meta.env.PUBLIC_SITE_NAME || "加我吧",
+    tagline: import.meta.env.PUBLIC_SITE_TAGLINE || "遇见有趣的人",
+    contact_email: "",
+  };
+}
+
+let settingsCache: { data: SiteSettings; at: number } | null = null;
+const SETTINGS_CACHE_TTL = 60 * 1000;
+
+export async function getSiteSettings(request: Request): Promise<SiteSettings> {
+  const fallback = defaultSettings();
+  if (settingsCache && Date.now() - settingsCache.at < SETTINGS_CACHE_TTL) {
+    return settingsCache.data;
+  }
+  const runtime = getRuntime(request);
+  const env = runtime?.env as { SITE_DB: D1Database } | undefined;
+  if (!env?.SITE_DB) return fallback;
+  try {
+    const rows = await env.SITE_DB.prepare(
+      "SELECT key, value FROM site_settings"
+    ).all<{ key: string; value: string | null }>();
+    const map = new Map((rows.results || []).map((r) => [r.key, r.value]));
+    const data: SiteSettings = {
+      site_name: map.get("site_name") || fallback.site_name,
+      tagline: map.get("tagline") || fallback.tagline,
+      contact_email: map.get("contact_email") || fallback.contact_email,
+    };
+    settingsCache = { data, at: Date.now() };
+    return data;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function saveSiteSettings(
+  request: Request,
+  patch: Partial<SiteSettings>
+): Promise<void> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const entries: [string, string][] = [];
+  if (patch.site_name !== undefined) entries.push(["site_name", patch.site_name]);
+  if (patch.tagline !== undefined) entries.push(["tagline", patch.tagline]);
+  if (patch.contact_email !== undefined) entries.push(["contact_email", patch.contact_email]);
+  for (const [key, value] of entries) {
+    await SITE_DB.prepare(
+      `INSERT INTO site_settings (key, value, updated_at) VALUES (?1, ?2, CURRENT_TIMESTAMP)
+       ON CONFLICT(key) DO UPDATE SET value = ?2, updated_at = CURRENT_TIMESTAMP`
+    )
+      .bind(key, value)
+      .run();
+  }
+  settingsCache = null;
+}
