@@ -4,11 +4,19 @@ import { normalizeEmail, isValidEmail } from "../../utils/email";
 import { sendMail } from "../../utils/mailer";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
 import { LIMITS } from "../../utils/validation";
+import { rateLimit, getClientIp } from "../../utils/rate-limit";
 
 export const post: APIRoute = async ({ request }) => {
   const runtime = getRuntime(request);
   const env = runtime?.env as Record<string, string> | undefined;
   const domain = env?.PUBLIC_DOMAIN || "jiawo8.com";
+
+  // 限流：按 IP，10 分钟内最多重发 5 次验证邮件
+  const ip = getClientIp(request);
+  const limit = await rateLimit(request, "resend_verify", ip, 5, 600);
+  if (!limit.allowed) {
+    return new Response(null, { status: 302, headers: { Location: "/resend-verification?success=1" } });
+  }
 
   const form = await request.formData();
   const email = normalizeEmail(form.get("email"));

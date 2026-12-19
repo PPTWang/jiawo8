@@ -3,6 +3,7 @@ import Header from "../../components/Header.astro";
 import Layout from "../../layouts/Layout.astro";
 import { getPublicProfile, checkMatchStatus, getSensitiveWords } from "../../db";
 import { processPrivacy } from "../../utils/privacy";
+import { safeExternalUrl } from "../../utils/url";
 
 const words = await getSensitiveWords(Astro.request);
 const currentUsername = Astro.locals.username;
@@ -37,6 +38,9 @@ const displayProfile = processPrivacy(
 // 获取当前页面的绝对路径用于分享
 const shareUrl = Astro.url.href;
 const shareTitle = `推荐给你一个有趣的人：${displayProfile.display_name} - 加我吧`;
+// 外链协议白名单：只允许 http/https，拦截 javascript:/data: 等
+const weiboSafeUrl = safeExternalUrl((displayProfile as any).weibo_url);
+
 ---
 
 <Layout title={`${displayProfile.display_name} 的主页`}>
@@ -134,9 +138,11 @@ const shareTitle = `推荐给你一个有趣的人：${displayProfile.display_na
               <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-2">社交账号</h2>
               <div class="space-y-1 text-sm text-gray-700">
                 {(displayProfile as any).weibo_url && (
+                  weiboSafeUrl && (
                   <p class="break-all">
-                    微博：<a href={(displayProfile as any).weibo_url} target="_blank" rel="noopener nofollow" class="text-indigo-600 hover:underline">{(displayProfile as any).weibo_url}</a>
+                  微博：<a href={weiboSafeUrl} target="_blank" rel="noopener nofollow" class="text-indigo-600 hover:underline">{weiboSafeUrl}</a>
                   </p>
+                  )
                 )}
                 {displayProfile.qq_name && <p>QQ：{displayProfile.qq_name}</p>}
               </div>

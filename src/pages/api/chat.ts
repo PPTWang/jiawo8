@@ -1,11 +1,18 @@
 import type { APIRoute } from "astro";
 import { getMatchDetails, sendChatMessage, getUserByUsername } from "../../db";
 import { parseText, LIMITS } from "../../utils/validation";
+import { rateLimit } from "../../utils/rate-limit";
 
 export const post: APIRoute = async ({ request, locals }) => {
   const username = locals.username;
   if (!username) {
     return new Response(null, { status: 302, headers: { Location: "/login" } });
+  }
+
+  // 限流：按用户名，1 分钟内最多 20 条留言
+  const limit = await rateLimit(request, "chat", username, 20, 60);
+  if (!limit.allowed) {
+    return new Response(null, { status: 302, headers: { Location: "/matches?error=rate_limited" } });
   }
 
   const form = await request.formData();

@@ -4,11 +4,19 @@ import { normalizeEmail, isValidEmail } from "../../utils/email";
 import { sendMail } from "../../utils/mailer";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
 import { LIMITS } from "../../utils/validation";
+import { rateLimit, getClientIp } from "../../utils/rate-limit";
 
 export const post: APIRoute = async ({ request }) => {
   const runtime = getRuntime(request);
   const env = runtime?.env as Record<string, string> | undefined;
   const domain = env?.PUBLIC_DOMAIN || "jiawo8.com";
+
+  // 限流：按 IP，10 分钟内最多发起 5 次找回密码（防邮件中继被刷）
+  const ip = getClientIp(request);
+  const limit = await rateLimit(request, "forgot_password", ip, 5, 600);
+  if (!limit.allowed) {
+    return new Response(null, { status: 302, headers: { Location: "/forgot-password?success=1" } });
+  }
 
   const form = await request.formData();
   const email = normalizeEmail(form.get("email"));
@@ -18,7 +26,7 @@ export const post: APIRoute = async ({ request }) => {
     return new Response(null, { status: 302, headers: { Location: "/forgot-password?success=1" } });
   }
 
-  const user = await getUserByEmail(request, email);
+  const user = getUserByEmail ? await getUserByEmail(request, email) : null;
 
   if (user) {
     const token = crypto.randomUUID();

@@ -330,9 +330,17 @@ export async function recordAction(
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
 
   // 获取当前用户 ID
-  const getCurrentId = await SITE_DB.prepare("SELECT id FROM users WHERE username = ?1").bind(currentUsername).first<{id: number}>();
-  if (!getCurrentId) throw new Error("Current user not found");
-  const currentId = getCurrentId.id;
+  const currentRow = await SITE_DB.prepare("SELECT id FROM users WHERE username = ?1").bind(currentUsername).first<{ id: number }>();
+  if (!currentRow) throw new Error("Current user not found");
+  const currentId = currentRow.id;
+
+  // 目标必须是正整数、真实存在，且不能给自己点赞 / 跳过
+  if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+    throw new Error("Invalid target user");
+  }
+  const targetRow = await SITE_DB.prepare("SELECT id FROM users WHERE id = ?1").bind(targetUserId).first<{ id: number }>();
+  if (!targetRow) throw new Error("Target user not found");
+  if (targetRow.id === currentId) throw new Error("Cannot action yourself");
 
   // 插入操作记录
   await SITE_DB.prepare(
@@ -359,6 +367,7 @@ export async function recordAction(
 
   return { matched };
 }
+
 
 // ============================================
 // 获取匹配列表
@@ -1007,4 +1016,41 @@ export async function deleteSensitiveWords(
       .run();
   }
   sensitiveCache = null;
+}
+
+// ============================================
+// 被拦截图片留档
+// ============================================
+
+export interface BlockedImageRecord {
+  userId: number | null;
+  username: string | null;
+  source: "upload" | "oauth";
+  provider: string | null;
+  reason: string;
+  aiLabel: string | null;
+  aiScore: number | null;
+  storagePath: string;
+  fileSize: number;
+  contentType: string;
+}
+
+export async function recordBlockedImage(request: Request, record: BlockedImageRecord): Promise<void> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  await SITE_DB.prepare(
+    `INSERT INTO blocked_images (user_id, username, source, provider, reason, ai_label, ai_score, storage_path, file_size, content_type)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`
+  ).bind(
+    record.userId,
+    record.username,
+    record.source,
+    record.provider,
+    record.reason,
+    record.aiLabel,
+    record.aiScore,
+    record.storagePath,
+    record.fileSize,
+    record.contentType
+  ).run();
 }

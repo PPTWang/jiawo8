@@ -23,3 +23,7 @@ bucket_name = "jiawo8-avatars"
 
 [ai]
 binding = "AI"
+
+[vars]
+NSFW_API_ENDPOINT = "https://xxxxxx.endpoints.huggingface.cloud"
+NSFW_THRESHOLD = "0.7"

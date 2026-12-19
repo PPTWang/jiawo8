@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { verifyPassword } from "../../utils/auth";
 import { getUserByUsername, createSession } from "../../db";
+import { rateLimit, getClientIp } from "../../utils/rate-limit";
 
 export const post: APIRoute = async ({ request, cookies }) => {
   const form = await request.formData();
@@ -11,17 +12,24 @@ export const post: APIRoute = async ({ request, cookies }) => {
     return new Response(null, { status: 302, headers: { Location: "/login?error=missing" } });
   }
 
+  // 限流：按 IP，10 分钟内最多 10 次登录尝试
+  const ip = getClientIp(request);
+  const limit = await rateLimit(request, "login", ip, 10, 600);
+  if (!limit.allowed) {
+    return new Response(null, { status: 302, headers: { Location: "/login?error=rate_limited" } });
+  }
+
   const user = await getUserByUsername(request, username);
   if (!user || !user.password_hash) {
     return new Response(null, { status: 302, headers: { Location: "/login?error=wrong" } });
   }
 
-// 在 getUserByUsername 之后
+  // 在 getUserByUsername 之后
   if (user.email_verified !== 1) {
-  return new Response(null, { 
-    status: 302, 
-    headers: { Location: "/login?error=unverified" } 
-  });
+    return new Response(null, {
+      status: 302,
+      headers: { Location: "/login?error=unverified" }
+    });
   }
 
   const valid = await verifyPassword(password, user.password_hash);

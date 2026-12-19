@@ -1,5 +1,7 @@
 import type { APIRoute } from "astro";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
+import { detectImageType, stripImageMetadata, IMAGE_META } from "../../utils/image";
+import { recordBlockedImage } from "../../db";
 
 const ALLOWED_PROVIDERS = ["weibo", "qq"];
 
@@ -72,45 +74,69 @@ export const post: APIRoute = async ({ request, locals }) => {
     return json({ error: `头像下载失败 (HTTP ${imageRes.status})` }, 502);
   }
 
-  const contentType = (imageRes.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-  if (!allowedTypes.includes(contentType)) {
-    return json({ error: "该头像格式不支持（可能需要 GIF），请手动上传图片" }, 400);
-  }
-
-  const arrayBuffer = await imageRes.arrayBuffer();
-  if (arrayBuffer.byteLength === 0) return json({ error: "头像内容为空" }, 502);
-  if (arrayBuffer.byteLength > 2 * 1024 * 1024) {
+  const original = new Uint8Array(await imageRes.arrayBuffer());
+  if (original.byteLength === 0) return json({ error: "头像内容为空" }, 502);
+  if (original.byteLength > 2 * 1024 * 1024) {
     return json({ error: "头像图片超过 2MB，请手动上传" }, 413);
   }
 
-  // 4. AI 审核，和上传头像用同一套规则
+  // 4. 文件头校验：声明的 Content-Type 只作参考，以 magic bytes 为准
+  const declaredType = (imageRes.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!["image/jpeg", "image/png", "image/webp"].includes(declaredType)) {
+    return json({ error: "该头像格式不支持（可能需要 GIF），请手动上传图片" }, 400);
+  }
+
+  const type = detectImageType(original);
+  if (!type) {
+    return json({ error: "头像文件格式无效，请手动上传图片" }, 400);
+  }
+  const meta = IMAGE_META[type];
+
+  // 5. 剥离 EXIF / 文本注释等元数据
+  const cleaned = stripImageMetadata(original, type);
+
+  // 6. AI 审核，和上传头像用同一套规则
   try {
-    const imageArray = Array.from(new Uint8Array(arrayBuffer));
     const aiResponse = (await AI.run("@cf/microsoft/resnet-50", {
-      image: imageArray,
+      image: Array.from(cleaned),
     })) as { label: string; score: number }[];
 
     const blockedLabels = ["bikini", "brassiere", "cleavage", "negligee", "maillot", "swimming trunks"];
-    if (aiResponse && aiResponse.length > 0) {
-      for (const pred of aiResponse) {
-        if (blockedLabels.includes(pred.label.toLowerCase()) && pred.score > 0.7) {
-          console.warn("AI 拦截到疑似违规的第三方头像:", pred.label, pred.score);
-          return json({ error: "该头像包含不适当内容，请手动上传一张合适的图片" }, 400);
-        }
-      }
+    const hit = aiResponse?.find(
+      (p) => blockedLabels.includes(p.label.toLowerCase()) && p.score > 0.7
+    );
+
+    if (hit) {
+      // 留档：原始字节存入 R2 blocked/，D1 记录便于申诉复核
+      const storagePath = `blocked/${userRecord.id}-oauth-${Date.now()}.${meta.ext}`;
+      await AVATAR_BUCKET.put(storagePath, original, {
+        httpMetadata: { contentType: meta.contentType },
+      });
+      await recordBlockedImage(request, {
+        userId: userRecord.id,
+        username,
+        source: "oauth",
+        provider,
+        reason: "ai_blocked",
+        aiLabel: hit.label,
+        aiScore: hit.score,
+        storagePath,
+        fileSize: original.byteLength,
+        contentType: meta.contentType,
+      });
+      console.warn("AI 拦截到疑似违规的第三方头像:", hit.label, hit.score);
+      return json({ error: "该头像包含不适当内容，请手动上传一张合适的图片" }, 400);
     }
   } catch (aiError: any) {
     console.error("AI审核失败 - 错误信息:", aiError?.message);
     return json({ error: "图片审核服务异常，请稍后再试" }, 500);
   }
 
-  // 5. 写入 R2 并更新数据库
-  const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
-  const fileName = `avatars/${userRecord.id}-${Date.now()}.${ext}`;
+  // 7. 写入 R2 并更新数据库
+  const fileName = `avatars/${userRecord.id}-${Date.now()}.${meta.ext}`;
 
-  await AVATAR_BUCKET.put(fileName, arrayBuffer, {
-    httpMetadata: { contentType },
+  await AVATAR_BUCKET.put(fileName, cleaned, {
+    httpMetadata: { contentType: meta.contentType },
   });
 
   const avatarUrl = `https://avatar.jiawo8.com/${fileName}`;

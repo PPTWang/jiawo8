@@ -3,6 +3,7 @@ import Header from "../components/Header.astro";
 import Layout from "../layouts/Layout.astro";
 import { getProfile, getUserOAuths } from "../db";
 import { normalizeWeiboUrl } from "../utils/weibo";
+import { safeExternalUrl } from "../utils/url";
 
 const username = Astro.locals.username;
 const profile = username ? await getProfile(Astro.request, username) : null;
@@ -44,8 +45,8 @@ try {
   oauthProfiles = {};
 }
 const weiboExtra = oauthProfiles.weibo ?? null;
-// 老数据里可能存成了 "https://abc/" 这种，展示前统一纠正
-const weiboHomepage = normalizeWeiboUrl(weiboExtra?.url || "");
+// 老数据里可能存成了 "https://abc/" 这种，展示前统一纠正；再过一遍外链协议白名单
+const weiboHomepage = safeExternalUrl(normalizeWeiboUrl(weiboExtra?.url || ""));
 const qqExtra = oauthProfiles.qq ?? null;
 ---
 

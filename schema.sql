@@ -188,3 +188,28 @@ CREATE TABLE IF NOT EXISTS sensitive_words (
     word TEXT NOT NULL UNIQUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- ---------- 写接口限流计数（滑动窗口，按 scope + 标识） ----------
+CREATE TABLE IF NOT EXISTS rate_limits (
+    scope TEXT NOT NULL,
+    identifier TEXT NOT NULL,
+    hits INTEGER DEFAULT 1,
+    reset_at INTEGER NOT NULL,
+    PRIMARY KEY (scope, identifier)
+);
+
+-- ---------- 被拦截图片留档（便于申诉 / 复核） ----------
+CREATE TABLE IF NOT EXISTS blocked_images (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    username TEXT,
+    source TEXT,
+    provider TEXT,
+    reason TEXT,
+    ai_label TEXT,
+    ai_score REAL,
+    storage_path TEXT,
+    file_size INTEGER,
+    content_type TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

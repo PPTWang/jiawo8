@@ -10,9 +10,14 @@ const verifyStatus = params.get("verify");
 const resetSuccess = params.get("reset") === "success"; // 读取重置密码成功的状态
 
 let errorMsg = "";
+let showResendLink = false;
 if (errorCode === "missing") errorMsg = "请填写用户名和密码。";
+if (errorCode === "rate_limited") errorMsg = "尝试过于频繁，请 10 分钟后再试。";
 if (errorCode === "wrong") errorMsg = "用户名或密码错误，请重试。";
-if (errorCode === "unverified") errorMsg = '您的邮箱尚未验证。请前往邮箱查收确认链接，或 <a href="/resend-verification" class="underline font-bold hover:text-red-800">重新发送</a>。';
+if (errorCode === "unverified") {
+  errorMsg = "您的邮箱尚未验证。请前往邮箱查收确认链接，或";
+  showResendLink = true;
+}
 // 第三方 OAuth 回调错误
 if (errorCode === "invalid_state") errorMsg = "登录状态校验未通过（状态已过期或被打断），请重新点击第三方登录。";
 if (errorCode === "invalid_state_format") errorMsg = "登录状态格式异常，请重新登录。";
@@ -54,7 +59,10 @@ if (verifyStatus === "missing") verifyMsg = "缺少验证令牌，请检查邮�
     <!-- 登录错误提示 -->
     {errorMsg && (
       <div class="text-red-600 bg-red-50 border border-red-200 p-3 rounded mb-4 text-sm font-medium">
-        <span set:html={errorMsg}></span>
+        <span>{errorMsg}</span>
+        {showResendLink && (
+          <a href="/resend-verification" class="underline font-bold hover:text-red-800">重新发送邮件</a>
+        )}
         {detail && <span class="block text-xs font-normal text-gray-500 mt-1 break-all">{detail}</span>}
       </div>
     )}

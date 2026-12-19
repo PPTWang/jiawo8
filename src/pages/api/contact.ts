@@ -2,10 +2,18 @@ import type { APIRoute } from "astro";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
 import { isValidEmail } from "../../utils/email";
 import { parseText, LIMITS } from "../../utils/validation";
+import { rateLimit, getClientIp } from "../../utils/rate-limit";
 
 export const post: APIRoute = async ({ request }) => {
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+
+  // 限流：按 IP，10 分钟内最多 5 条留言
+  const ip = getClientIp(request);
+  const limit = await rateLimit(request, "contact", ip, 5, 600);
+  if (!limit.allowed) {
+    return new Response(null, { status: 302, headers: { Location: "/?contact=error" } });
+  }
 
   const form = await request.formData();
   const raw = (key: string): string | null => {

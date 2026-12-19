@@ -5,11 +5,19 @@ import { normalizeEmail, isValidEmail } from "../../utils/email";
 import { sendMail } from "../../utils/mailer";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
 import { isValidUsername, LIMITS } from "../../utils/validation";
+import { rateLimit, getClientIp } from "../../utils/rate-limit";
 
 export const post: APIRoute = async ({ request }) => {
   const runtime = getRuntime(request);
   const env = runtime?.env as Record<string, string> | undefined;
   const domain = env?.PUBLIC_DOMAIN || "jiawo8.com";
+
+  // 限流：按 IP，10 分钟内最多注册 5 个账号
+  const ip = getClientIp(request);
+  const limit = await rateLimit(request, "register", ip, 5, 600);
+  if (!limit.allowed) {
+    return new Response(null, { status: 302, headers: { Location: "/register?error=rate_limited" } });
+  }
 
   const form = await request.formData();
   const username = form.get("username")?.toString().trim() || "";

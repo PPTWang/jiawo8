@@ -8,6 +8,13 @@ export interface MailOptions {
   action: string; // 增加 action 字段，用于区分是注册、重置还是其他，方便后台统计
 }
 
+/** 日志里只保留邮箱首字符 + 域名，避免完整邮箱进入日志 */
+function maskEmail(email: string): string {
+  const at = email.indexOf("@");
+  if (at <= 0) return "***";
+  return `${email[0]}***@${email.slice(at + 1)}`;
+}
+
 export async function sendMail(request: Request, options: MailOptions): Promise<{ success: boolean; throttled?: boolean; error?: any }> {
   const runtime = getRuntime(request);
   const env = runtime?.env as Record<string, any> | undefined;
@@ -30,7 +37,7 @@ export async function sendMail(request: Request, options: MailOptions): Promise<
   ).bind(email).first<{ sent_at: string }>();
 
   if (lastLog) {
-    console.log(`[邮件限流拦截] 邮箱 ${email} 触发 60 秒频控，动作: ${options.action}`);
+    console.log(`[邮件限流拦截] 邮箱 ${maskEmail(email)} 触发 60 秒频控，动作: ${options.action}`);
     return { success: false, throttled: true };
   }
 
