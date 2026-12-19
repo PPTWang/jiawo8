@@ -1054,3 +1054,87 @@ export async function recordBlockedImage(request: Request, record: BlockedImageR
     record.contentType
   ).run();
 }
+
+// ============================================
+// 被拦截图片人工复核
+// ============================================
+
+export type BlockedReviewStatus = "pending" | "approved" | "rejected";
+
+export interface BlockedImageRow {
+  id: number;
+  user_id: number | null;
+  username: string | null;
+  source: string;
+  provider: string | null;
+  reason: string;
+  ai_label: string | null;
+  ai_score: number | null;
+  storage_path: string;
+  file_size: number;
+  content_type: string;
+  review_status: BlockedReviewStatus;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  created_at: string;
+}
+
+/** 列出被拦图片；status 为 all 时不过滤。按 id 倒序分页。 */
+export async function listBlockedImages(
+  request: Request,
+  status: BlockedReviewStatus | "all",
+  limit = 50,
+  offset = 0
+): Promise<{ rows: BlockedImageRow[]; total: number }> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+
+  const where = status === "all" ? "" : "WHERE review_status = ?1";
+  const binds: (string | number)[] = status === "all" ? [] : [status];
+
+  const totalRow = await SITE_DB.prepare(
+    `SELECT COUNT(*) AS count FROM blocked_images ${where}`
+  )
+    .bind(...binds)
+    .first<{ count: number }>();
+
+  const rows = await SITE_DB.prepare(
+    `SELECT * FROM blocked_images ${where} ORDER BY id DESC LIMIT ?2 OFFSET ?3`
+  )
+    .bind(...binds, limit, offset)
+    .all<BlockedImageRow>();
+
+  return { rows: rows.results || [], total: totalRow?.count || 0 };
+}
+
+export async function getBlockedImage(request: Request, id: number): Promise<BlockedImageRow | null> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const row = await SITE_DB.prepare("SELECT * FROM blocked_images WHERE id = ?1")
+    .bind(id)
+    .first<BlockedImageRow>();
+  return row ?? null;
+}
+
+/** 写回复核结论；不负责头像落地（落地在 API 层操作 R2）。 */
+export async function reviewBlockedImage(
+  request: Request,
+  id: number,
+  action: "approve" | "reject",
+  note: string | null,
+  reviewer: string
+): Promise<BlockedImageRow | null> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const status: BlockedReviewStatus = action === "approve" ? "approved" : "rejected";
+  await SITE_DB.prepare(
+    `UPDATE blocked_images
+       SET review_status = ?1, reviewed_by = ?2, reviewed_at = CURRENT_TIMESTAMP, review_note = ?3
+     WHERE id = ?4`
+  )
+    .bind(status, reviewer, note, id)
+    .run();
+  return getBlockedImage(request, id);
+}

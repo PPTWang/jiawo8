@@ -211,5 +211,17 @@ CREATE TABLE IF NOT EXISTS blocked_images (
     storage_path TEXT,
     file_size INTEGER,
     content_type TEXT,
+    review_status TEXT NOT NULL DEFAULT 'pending',  -- pending / approved / rejected
+    reviewed_by TEXT,
+    reviewed_at TEXT,
+    review_note TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 线上已有库（建表时缺复核字段）按需执行：
+-- ALTER TABLE blocked_images ADD COLUMN review_status TEXT NOT NULL DEFAULT 'pending';
+-- ALTER TABLE blocked_images ADD COLUMN reviewed_by TEXT;
+-- ALTER TABLE blocked_images ADD COLUMN reviewed_at TEXT;
+-- ALTER TABLE blocked_images ADD COLUMN review_note TEXT;
+
+
