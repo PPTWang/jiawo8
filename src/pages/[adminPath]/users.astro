@@ -1,0 +1,174 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { getRuntime } from "@astrojs/cloudflare/runtime";
+import { listAdminUsers, countAdminUsers } from "../../db";
+import { formatDateTime } from "../../utils/datetime";
+
+const runtime = getRuntime(Astro.request);
+const env = runtime?.env as Record<string, string> | undefined;
+const adminPath = env?.PUBLIC_ADMIN_PATH || import.meta.env.PUBLIC_ADMIN_PATH || "admin-999";
+const site_owner = env?.PUBLIC_SITE_OWNER || import.meta.env.PUBLIC_SITE_OWNER;
+
+if (Astro.params.adminPath !== adminPath) {
+  return new Response("404 Not Found", { status: 404 });
+}
+
+const username = Astro.locals.username;
+if (username !== site_owner) {
+  return Astro.redirect("/");
+}
+
+const params = new URL(Astro.request.url).searchParams;
+const keyword = params.get("q")?.trim() || "";
+const page = Math.max(1, Number(params.get("page")) || 1);
+const PAGE_SIZE = 20;
+const offset = (page - 1) * PAGE_SIZE;
+
+const [users, total] = await Promise.all([
+  listAdminUsers(Astro.request, offset, keyword, PAGE_SIZE),
+  countAdminUsers(Astro.request, keyword),
+]);
+const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+const genderText = (g: string | null) =>
+  g === "male" ? "男" : g === "female" ? "女" : "—";
+
+function pageUrl(p: number): string {
+  const sp = new URLSearchParams();
+  if (keyword) sp.set("q", keyword);
+  sp.set("page", String(p));
+  return `/${adminPath}/users?${sp.toString()}`;
+}
+---
+
+<Layout title="用户管理">
+  <div class="flex h-screen bg-gray-100">
+    <aside class="w-64 bg-gray-900 text-white flex flex-col hidden md:flex">
+      <div class="h-16 flex items-center px-6 border-b border-gray-800">
+        <span class="text-xl font-bold tracking-wider">控制台</span>
+      </div>
+      <nav class="flex-1 px-4 py-6 space-y-2">
+        <a href={`/${adminPath}`} class="block px-4 py-2 text-gray-400 hover:bg-gray-800 hover:text-white rounded-lg transition-colors">数据概览</a>
+        <a href={`/${adminPath}/users`} class="block px-4 py-2 bg-indigo-600 rounded-lg text-white font-medium">用户管理</a>
+        <a href={`/${adminPath}/feedback`} class="block px-4 py-2 text-gray-400 hover:bg-gray-800 hover:text-white rounded-lg transition-colors">意见反馈</a>
+        <a href={`/${adminPath}/words`} class="block px-4 py-2 text-gray-400 hover:bg-gray-800 hover:text-white rounded-lg transition-colors">敏感词管理</a>
+        <a href={`/${adminPath}/moderation`} class="block px-4 py-2 text-gray-400 hover:bg-gray-800 hover:text-white rounded-lg transition-colors">图片复核</a>
+        <a href={`/${adminPath}/settings`} class="block px-4 py-2 text-gray-400 hover:bg-gray-800 hover:text-white rounded-lg transition-colors">系统设置</a>
+      </nav>
+      <div class="p-4 border-t border-gray-800 text-sm text-gray-400">
+        <p>管理员: {username}</p>
+        <a href="/" class="text-indigo-400 hover:text-indigo-300 mt-2 inline-block">返回前台 &rarr;</a>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col overflow-hidden">
+      <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-100 p-6">
+        <div class="max-w-6xl mx-auto space-y-6">
+          <div class="flex items-center justify-between">
+            <h1 class="text-2xl font-bold text-gray-800">用户管理</h1>
+            <span class="text-sm text-gray-500">共 {total} 人</span>
+          </div>
+
+          <!-- 搜索 -->
+          <form method="GET" action={`/${adminPath}/users`} class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex gap-3">
+            <input
+              type="text"
+              name="q"
+              value={keyword}
+              placeholder="按用户名 / 昵称搜索"
+              class="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">搜索</button>
+            {keyword && (
+              <a href={`/${adminPath}/users`} class="px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-600 hover:bg-gray-50">清除</a>
+            )}
+          </form>
+
+          <!-- 用户表格 -->
+          <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            {users.length === 0 ? (
+              <p class="p-10 text-center text-gray-500">暂无用户</p>
+            ) : (
+              <table class="w-full text-left text-sm">
+                <thead>
+                  <tr class="bg-gray-50 border-b border-gray-200 text-gray-600">
+                    <th class="px-4 py-3 font-medium">用户名</th>
+                    <th class="px-4 py-3 font-medium">昵称</th>
+                    <th class="px-4 py-3 font-medium">性别</th>
+                    <th class="px-4 py-3 font-medium">所在地</th>
+                    <th class="px-4 py-3 font-medium">邮箱</th>
+                    <th class="px-4 py-3 font-medium">状态</th>
+                    <th class="px-4 py-3 font-medium">绑定</th>
+                    <th class="px-4 py-3 font-medium">注册时间</th>
+                    <th class="px-4 py-3 font-medium text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  {users.map((u) => (
+                    <tr class="hover:bg-gray-50">
+                      <td class="px-4 py-3 font-medium text-gray-800">{u.username}</td>
+                      <td class="px-4 py-3 text-gray-600">{u.nickname || "—"}</td>
+                      <td class="px-4 py-3 text-gray-600">{genderText(u.gender)}</td>
+                      <td class="px-4 py-3 text-gray-600">{u.location || "—"}</td>
+                      <td class="px-4 py-3 text-gray-600">{u.email || "—"}</td>
+                      <td class="px-4 py-3">
+                        {u.email_verified === 1 ? (
+                          <span class="inline-block px-2 py-0.5 rounded bg-green-50 text-green-700 text-xs">已验证</span>
+                        ) : (
+                          <span class="inline-block px-2 py-0.5 rounded bg-yellow-50 text-yellow-700 text-xs">未验证</span>
+                        )}
+                        {u.is_active === 0 && (
+                          <span class="ml-1 inline-block px-2 py-0.5 rounded bg-red-50 text-red-700 text-xs">已禁用</span>
+                        )}
+                      </td>
+                      <td class="px-4 py-3">
+                        <span class="inline-flex gap-1">
+                          {u.has_weibo === 1 && <span class="px-2 py-0.5 rounded bg-red-50 text-red-600 text-xs">微博</span>}
+                          {u.has_qq === 1 && <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-600 text-xs">QQ</span>}
+                          {u.has_weibo === 0 && u.has_qq === 0 && <span class="text-gray-400 text-xs">—</span>}
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 text-gray-600">{formatDateTime(u.created_at)}</td>
+                      <td class="px-4 py-3 text-right">
+                        <form method="POST" action="/api/admin/users" class="inline">
+                          <input type="hidden" name="user_id" value={u.id} />
+                          <input type="hidden" name="username" value={u.username} />
+                          <input type="hidden" name="active" value={u.is_active === 1 ? "0" : "1"} />
+                          <button
+                            type="submit"
+                            class={
+                              u.is_active === 1
+                                ? "px-3 py-1 rounded-lg border border-red-200 text-red-600 text-xs hover:bg-red-50"
+                                : "px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs hover:bg-indigo-700"
+                            }
+                          >
+                            {u.is_active === 1 ? "禁用" : "启用"}
+                          </button>
+                        </form>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          <!-- 分页 -->
+          {pages > 1 && (
+            <div class="flex items-center justify-between text-sm text-gray-600">
+              <span>第 {page} / {pages} 页</span>
+              <div class="flex gap-2">
+                {page > 1 && (
+                  <a href={pageUrl(page - 1)} class="px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50">上一页</a>
+                )}
+                {page < pages && (
+                  <a href={pageUrl(page + 1)} class="px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50">下一页</a>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  </div>
+</Layout>
