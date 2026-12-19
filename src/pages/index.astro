@@ -63,9 +63,6 @@ const latestCards = latestUsers.map((u) => ({
   <main>
     <!-- Hero 区 -->
     <section class="hero">
-      <h1>{site_name}</h1>
-      <p class="tagline">{site_tagline}</p>
-
       {username ? (
         <div class="cta-group">
           <p class="welcome">欢迎回来，<strong>{username}</strong>。</p>
@@ -86,23 +83,6 @@ const latestCards = latestUsers.map((u) => ({
         </div>
       )}
     </section>
-
-    <!-- 特性介绍 -->
-    <section class="features">
-      <div class="feature">
-        <h3>极速登录</h3>
-        <p>使用账号密码安全登录，无需繁琐步骤。</p>
-      </div>
-      <div class="feature">
-        <h3>真实资料</h3>
-        <p>展示你的兴趣、简介以及你想寻找的那个人。</p>
-      </div>
-      <div class="feature">
-        <h3>隐私保护</h3>
-        <p>你的数据只属于你。只有互相匹配的人才能聊天。</p>
-      </div>
-    </section>
-
     <!-- 最新加入用户模块 -->
     {latestUsers.length > 0 && (
       <section class="latest-users">
@@ -168,6 +148,22 @@ const latestCards = latestUsers.map((u) => ({
         </div>
         <button type="submit" class="btn btn-primary w-full sm:w-auto">提交反馈</button>
       </form>
+    </section>
+
+    <!-- 特性介绍 -->
+    <section class="features">
+      <div class="feature">
+        <h3>极速登录</h3>
+        <p>使用账号密码安全登录，无需繁琐步骤。</p>
+      </div>
+      <div class="feature">
+        <h3>真实资料</h3>
+        <p>展示你的兴趣、简介以及你想寻找的那个人。</p>
+      </div>
+      <div class="feature">
+        <h3>隐私保护</h3>
+        <p>你的数据只属于你。只有互相匹配的人才能聊天。</p>
+      </div>
     </section>
 
   </main>
