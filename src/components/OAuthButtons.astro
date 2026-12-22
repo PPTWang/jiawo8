@@ -65,12 +65,24 @@ const providers = [
   .page .oauth-btn.weibo:hover { background: #fee2e2; }
   .page .oauth-btn.qq:hover { background: #dbeafe; }
 
+  /* 顶部深色栏：缩到与「首页 / 搜索」等导航文字同高 */
+  .header .oauth-btn {
+    padding: 0.1rem 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25;
+    border-radius: 4px;
+    gap: 0.25rem;
+  }
+  .header .oauth-icon svg { width: 13px; height: 13px; }
+
   /* 顶部深色栏：透明底 + 品牌色描边/字 */
   .header .oauth-btn.weibo { background: transparent; color: #f87171; border-color: #b91c1c; }
   .header .oauth-btn.qq { background: transparent; color: #60a5fa; border-color: #1d4ed8; }
   .header .oauth-btn.weibo:hover { background: rgba(185, 28, 28, 0.18); }
   .header .oauth-btn.qq:hover { background: rgba(29, 78, 216, 0.18); }
 
+  
   /* 已绑定态弱化一点，仍可点击重新授权 */
   .oauth-btn.bound { opacity: 0.85; }
 </style>
