@@ -66,6 +66,7 @@ const providers = [
   .page .oauth-btn.qq:hover { background: #dbeafe; }
 
   /* 顶部深色栏：缩到与「首页 / 搜索」等导航文字同高 */
+  .header .oauth-buttons { flex-wrap: nowrap; gap: 0.35rem; }
   .header .oauth-btn {
     padding: 0.1rem 0.5rem;
     font-size: 0.875rem;
@@ -76,13 +77,22 @@ const providers = [
   }
   .header .oauth-icon svg { width: 13px; height: 13px; }
 
+  /* 更窄的手机屏再收一档，保证两个按钮同行放得下 */
+  @media (max-width: 420px) {
+    .header .oauth-btn {
+      padding: 0.08rem 0.4rem;
+      font-size: 0.8125rem;
+      gap: 0.2rem;
+    }
+    .header .oauth-icon svg { width: 12px; height: 12px; }
+  }
+
   /* 顶部深色栏：透明底 + 品牌色描边/字 */
   .header .oauth-btn.weibo { background: transparent; color: #f87171; border-color: #b91c1c; }
   .header .oauth-btn.qq { background: transparent; color: #60a5fa; border-color: #1d4ed8; }
   .header .oauth-btn.weibo:hover { background: rgba(185, 28, 28, 0.18); }
   .header .oauth-btn.qq:hover { background: rgba(29, 78, 216, 0.18); }
 
-  
   /* 已绑定态弱化一点，仍可点击重新授权 */
   .oauth-btn.bound { opacity: 0.85; }
 </style>

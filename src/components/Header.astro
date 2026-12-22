@@ -12,7 +12,7 @@ const bound = data.username ? await getUserOAuths(Astro.request, data.username) 
 
 <header class="bg-gray-900 text-white py-4">
     <nav
-        class="container mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between"
+        class="container mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-0"
     >
         <div class="text-center sm:text-left">
             <a href="/" class="text-2xl font-bold hover:text-white"
@@ -20,7 +20,9 @@ const bound = data.username ? await getUserOAuths(Astro.request, data.username) 
             >
             <p class="text-gray-300 text-sm">{site_tagline}</p>
         </div>
-        <ul class="flex space-x-6 mt-4 sm:mt-0 items-center">
+        <ul
+            class="flex flex-wrap w-full sm:w-auto items-center justify-center gap-x-3 gap-y-2 sm:gap-x-6 mt-3 sm:mt-0"
+        >
             <!-- 这里加上了首页 -->
             <li>
                 <a href="/" class="text-gray-300 hover:text-white">首页</a>
@@ -74,6 +76,18 @@ const bound = data.username ? await getUserOAuths(Astro.request, data.username) 
         </ul>
     </nav>
 </header>
+
+<style>
+    /* 窄屏防错位：导航项整体换行，文字内部绝不折行，
+       避免「首页」被挤成「首」/「页」两行 */
+    nav ul > li {
+        flex: 0 0 auto;
+    }
+    nav ul a,
+    nav ul button {
+        white-space: nowrap;
+    }
+</style>
 
 <script>
     // 点“退出登录”立即注销，不再跳转 /logout 页面
