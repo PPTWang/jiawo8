@@ -82,6 +82,9 @@ function stripJpeg(src: Uint8Array): Uint8Array {
         if (src[j] === 0xff) {
           const next = src[j + 1];
           if (next === 0x00) {
+            // 熵流里的 FF 必须转义为 FF00，这一对字节要原样保留，
+            // 只跳过不拷贝会让后续熵流整体错位，整图解码成纯色横带
+            out.push(0xff, 0x00);
             j += 2;
             continue; // 填充字节，不是真标记
           }
