@@ -184,6 +184,7 @@ export async function createSession(
 
 export interface UserProfile {
   // ... 前面的字段保持不变
+  id: number;
   privacy_nickname: number;
   privacy_location: number;
   privacy_bio: number;
@@ -199,6 +200,7 @@ export interface UserProfile {
   privacy_wechat: number;
   privacy_weibo: number;
   privacy_qq: number;
+  privacy_album: number;
   oauth_profile: string | null; // 第三方资料 JSON：{ weibo: {...}, qq: {...} }
 }
 
@@ -213,7 +215,7 @@ export async function getProfile(
          bio, interests, avatar_url, is_active, last_seen, created_at,
          privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,
          wechat_name, weibo_name, qq_name,
-         privacy_wechat, privacy_weibo, privacy_qq,
+         privacy_wechat, privacy_weibo, privacy_qq,privacy_album,
          oauth_profile
   FROM users
   WHERE username = ?1`;
@@ -242,6 +244,7 @@ export async function updateProfile(
     privacy_wechat: number;
     privacy_weibo: number;
     privacy_qq: number;
+    privacy_album: number;
   }
 ): Promise<void> {
   const runtime = getRuntime(request);
@@ -263,13 +266,14 @@ export async function updateProfile(
         privacy_wechat = ?13,
         privacy_weibo = ?14,
         privacy_qq = ?15,
+        privacy_album = ?16,
         last_seen = DATETIME('now')
-    WHERE username = ?16`;
+    WHERE username = ?17`;
   await SITE_DB.prepare(query)
     .bind(
       data.nickname, data.gender, data.birthdate, data.location, data.bio, data.interests,
       data.privacy_nickname, data.privacy_location, data.privacy_bio, data.privacy_interests, data.privacy_avatar, data.privacy_birthdate,
-      data.privacy_wechat, data.privacy_weibo, data.privacy_qq,
+      data.privacy_wechat, data.privacy_weibo, data.privacy_qq,data.privacy_album,
       username
     )
     .run();
@@ -559,6 +563,7 @@ export interface PublicProfile {
   privacy_wechat: number;
   privacy_weibo: number;
   privacy_qq: number;
+  privacy_album: number;
   oauth_profile: string | null;
 }
 
@@ -577,7 +582,7 @@ export async function getPublicProfile(
            wechat_name, weibo_name, qq_name,
            privacy_wechat, privacy_weibo, privacy_qq,
            wechat_name, weibo_name, qq_name,
-           privacy_wechat, privacy_weibo, privacy_qq,
+           privacy_wechat, privacy_weibo, privacy_qq,privacy_album,
            oauth_profile
     FROM users
     WHERE username = ?1 AND is_active = 1
@@ -1026,7 +1031,7 @@ export async function deleteSensitiveWords(
 export interface BlockedImageRecord {
   userId: number | null;
   username: string | null;
-  source: "upload" | "oauth";
+  source: "upload" | "oauth" | "album";
   provider: string | null;
   reason: string;
   aiLabel: string | null;
@@ -1284,4 +1289,132 @@ export async function saveSiteSettings(
       .run();
   }
   settingsCache = null;
+}
+
+// ============================================
+// 个人相册
+// ============================================
+
+export interface AlbumPhoto {
+  id: number;
+  storage_path: string;
+  url: string;
+  caption: string | null;
+  file_size: number | null;
+  content_type: string | null;
+  created_at: string;
+}
+
+const ALBUM_PUBLIC_BASE = "https://avatar.jiawo8.com/";
+
+interface AlbumPhotoRow {
+  id: number;
+  storage_path: string;
+  caption: string | null;
+  file_size: number | null;
+  content_type: string | null;
+  created_at: string;
+}
+
+function toAlbumPhoto(row: AlbumPhotoRow): AlbumPhoto {
+  return {
+    id: row.id,
+    storage_path: row.storage_path,
+    url: ALBUM_PUBLIC_BASE + row.storage_path,
+    caption: row.caption,
+    file_size: row.file_size,
+    content_type: row.content_type,
+    created_at: row.created_at,
+  };
+}
+
+// 取某用户的有效照片（可见性判定由调用方按 privacy_album + 配对关系完成）
+export async function listAlbumPhotos(
+  request: Request,
+  userId: number
+): Promise<AlbumPhoto[]> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const rows = await SITE_DB.prepare(
+    `SELECT id, storage_path, caption, file_size, content_type, created_at
+       FROM album_photos
+      WHERE user_id = ?1 AND deleted_at IS NULL
+      ORDER BY sort_order DESC, id DESC`
+  )
+    .bind(userId)
+    .all<AlbumPhotoRow>();
+  return (rows.results || []).map(toAlbumPhoto);
+}
+
+// 统计某用户有效照片数（上传前做张数上限兜底）
+export async function countAlbumPhotos(
+  request: Request,
+  userId: number
+): Promise<number> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const row = await SITE_DB.prepare(
+    `SELECT COUNT(*) AS count FROM album_photos WHERE user_id = ?1 AND deleted_at IS NULL`
+  )
+    .bind(userId)
+    .first<{ count: number }>();
+  return row?.count ?? 0;
+}
+
+export interface NewAlbumPhoto {
+  userId: number;
+  storagePath: string;
+  caption: string | null;
+  fileSize: number;
+  contentType: string;
+}
+
+export async function insertAlbumPhoto(
+  request: Request,
+  photo: NewAlbumPhoto
+): Promise<void> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  await SITE_DB.prepare(
+    `INSERT INTO album_photos (user_id, storage_path, caption, file_size, content_type)
+     VALUES (?1, ?2, ?3, ?4, ?5)`
+  )
+    .bind(photo.userId, photo.storagePath, photo.caption, photo.fileSize, photo.contentType)
+    .run();
+}
+
+// 按归属取单张（删除前校验归属，防止越权删他人图）
+export async function getAlbumPhotoOwned(
+  request: Request,
+  photoId: number,
+  userId: number
+): Promise<AlbumPhoto | null> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  if (!Number.isInteger(photoId) || photoId <= 0) return null;
+  const row = await SITE_DB.prepare(
+    `SELECT id, storage_path, caption, file_size, content_type, created_at
+       FROM album_photos
+      WHERE id = ?1 AND user_id = ?2 AND deleted_at IS NULL`
+  )
+    .bind(photoId, userId)
+    .first<AlbumPhotoRow>();
+  return row ? toAlbumPhoto(row) : null;
+}
+
+// 删除归属照片；调用方应先取到 storage_path 删 R2 对象，再调本函数删库行。
+// 不存在或不属于本人时返回 null，不删任何数据。
+export async function deleteAlbumPhotoOwned(
+  request: Request,
+  photoId: number,
+  userId: number
+): Promise<AlbumPhoto | null> {
+  const existing = await getAlbumPhotoOwned(request, photoId, userId);
+  if (!existing) return null;
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  await SITE_DB.prepare(`DELETE FROM album_photos WHERE id = ?1 AND user_id = ?2`)
+    .bind(photoId, userId)
+    .run();
+  return existing;
 }

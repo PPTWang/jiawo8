@@ -63,6 +63,7 @@ export const post: APIRoute = async ({ request, locals, redirect }) => {
       privacy_wechat: privacy("privacy_wechat", current.privacy_wechat),
       privacy_weibo: privacy("privacy_weibo", current.privacy_weibo),
       privacy_qq: privacy("privacy_qq", current.privacy_qq),
+      privacy_album: privacy("privacy_album", current.privacy_album),
     });
   } catch (err: any) {
     console.error("保存资料失败:", err);

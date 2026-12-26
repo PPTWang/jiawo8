@@ -39,8 +39,11 @@ const statusText: Record<BlockedReviewStatus, string> = {
   rejected: "已驳回",
 };
 
-const sourceText = (row: (typeof rows)[number]) =>
-  row.source === "oauth" ? `第三方（${row.provider || "未知"}）` : "本地上传";
+const sourceText = (row: (typeof rows)[number]) => {
+  if (row.source === "oauth") return `第三方（${row.provider || "未知"}）`;
+  if (row.source === "album") return "相册上传";
+  return "本地上传";
+};
 
 const tabs: { key: BlockedReviewStatus | "all"; label: string }[] = [
   { key: "pending", label: "待复核" },
@@ -168,7 +171,7 @@ const tabs: { key: BlockedReviewStatus | "all"; label: string }[] = [
                               <input type="hidden" name="action" value="approve" />
                               <button
                                 type="submit"
-                                onclick="return confirm('确认这是误拦，通过并设为该用户头像？')"
+                                onclick={`return confirm(${row.source === "album" ? "确认这是误拦？通过后不自动恢复相册，需用户重新上传。" : "确认这是误拦，通过并设为该用户头像？"})`}
                                 class="px-3 py-1 rounded text-xs font-medium bg-green-100 text-green-700 hover:bg-green-200 transition-colors"
                               >
                                 通过

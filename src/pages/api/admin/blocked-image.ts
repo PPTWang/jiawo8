@@ -28,8 +28,9 @@ export const post: APIRoute = async ({ request, locals }) => {
   const row = await getBlockedImage(request, id);
   if (!row) return new Response("Not found", { status: 404 });
 
-  // 仅待复核的记录允许落地，避免重复操作
-  if (row.review_status === "pending" && action === "approve") {
+  // 仅待复核的记录允许落地，避免重复操作。
+  // 相册来源的误拦不自动落地为头像（也不回写相册），通过后由用户重新上传。
+  if (row.review_status === "pending" && action === "approve" && row.source !== "album") {
     const { AVATAR_BUCKET, SITE_DB } = runtime.env as {
       AVATAR_BUCKET: R2Bucket;
       SITE_DB: D1Database;

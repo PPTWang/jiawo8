@@ -16,6 +16,11 @@ export const LIMITS = {
   interestsCount: 20,
   // 留言、聊天等纯文本内容统一上限
   textMax: 500,
+  // 相册
+  albumCaptionMax: 30,        // 单张说明字数上限，选填
+  albumMaxCount: 12,           // 每用户最多保存的有效照片数
+  albumMaxBytes: 5 * 1024 * 1024, // 单张大小上限 5MB
+  albumUploadPerMinute: 10,    // 上传频控：每分钟最多张数
 } as const;
 
 export interface TextResult {

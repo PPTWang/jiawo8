@@ -1,9 +1,11 @@
 ---
 import Header from "../../components/Header.astro";
 import Layout from "../../layouts/Layout.astro";
-import { getPublicProfile, checkMatchStatus, getSensitiveWords } from "../../db";
+import AlbumGallery from "../../components/AlbumGallery.astro";
+import { getPublicProfile, checkMatchStatus, getSensitiveWords, listAlbumPhotos } from "../../db";
 import { processPrivacy } from "../../utils/privacy";
 import { safeExternalUrl } from "../../utils/url";
+import { maskSensitive } from "../../utils/filter";
 
 const words = await getSensitiveWords(Astro.request);
 const currentUsername = Astro.locals.username;
@@ -34,6 +36,21 @@ const displayProfile = processPrivacy(
   !!matchId,
   words
 );
+
+// 相册可见性：本人恒可见；0 所有人；1 仅自己；2 仅配对
+const albumLevel = profile.privacy_album ?? 0;
+const canViewAlbum =
+  isMe || albumLevel === 0 || (albumLevel === 2 && !!matchId);
+
+let galleryPhotos: { id: number; url: string; caption: string | null }[] = [];
+if (canViewAlbum) {
+  const photos = await listAlbumPhotos(Astro.request, profile.id);
+  galleryPhotos = photos.map((p) => ({
+    id: p.id,
+    url: p.url,
+    caption: p.caption ? maskSensitive(p.caption, words) : null,
+  }));
+}
 
 // 获取当前页面的绝对路径用于分享
 const shareUrl = Astro.url.href;
@@ -130,6 +147,18 @@ const weiboSafeUrl = safeExternalUrl((displayProfile as any).weibo_url);
               </div>
             ) : (
               <p class="text-gray-400 italic">还没有填写兴趣爱好。</p>
+            )}
+          </div>
+
+          <!-- 相册 -->
+          <div>
+            <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-2">相册</h2>
+            {canViewAlbum ? (
+              <AlbumGallery photos={galleryPhotos} canManage={false} />
+            ) : (
+              <p class="text-gray-400 italic">
+                {albumLevel === 1 ? "对方仅自己可见相册。" : "仅配对好友可见相册。"}
+              </p>
             )}
           </div>
 

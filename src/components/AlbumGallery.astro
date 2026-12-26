@@ -1,0 +1,140 @@
+---
+export interface GalleryPhoto {
+  id: number;
+  url: string;
+  caption: string | null;
+}
+
+interface Props {
+  photos: GalleryPhoto[];
+  /** 管理态：显示删除按钮 */
+  canManage: boolean;
+}
+
+const { photos, canManage } = Astro.props;
+const items = photos.map((p) => ({ url: p.url, caption: p.caption || "" }));
+---
+
+<div class="album-gallery">
+  {photos.length === 0 ? (
+    <p class="text-gray-400 italic text-sm">还没有照片。</p>
+  ) : (
+    <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      {photos.map((p, idx) => (
+        <figure class="relative group m-0">
+          <button
+            type="button"
+            class="album-thumb block w-full aspect-square overflow-hidden rounded-lg border border-gray-200 bg-gray-50"
+            data-index={idx}
+            aria-label="查看大图"
+          >
+            <img
+              src={p.url}
+              alt={p.caption || "相册照片"}
+              loading="lazy"
+              class="w-full h-full object-cover"
+            />
+          </button>
+          {p.caption && (
+            <figcaption class="mt-1 text-xs text-gray-500 truncate">{p.caption}</figcaption>
+          )}
+          {canManage && (
+            <form
+              method="POST"
+              action="/api/album/delete"
+              onsubmit="return confirm('确认删除这张照片？删除后不可恢复。');"
+              class="absolute top-1 right-1"
+            >
+              <input type="hidden" name="photo_id" value={p.id} />
+              <button
+                type="submit"
+                title="删除照片"
+                class="w-6 h-6 rounded-full bg-black/60 text-white text-xs leading-none hover:bg-black/80 flex items-center justify-center"
+              >
+                ×
+              </button>
+            </form>
+          )}
+        </figure>
+      ))}
+    </div>
+  )}
+</div>
+
+{photos.length > 0 && (
+  <div
+    id="album-lightbox"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4"
+  >
+    <button
+      type="button"
+      id="album-lb-close"
+      aria-label="关闭"
+      class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 text-white hover:bg-white/20 text-xl leading-none"
+    >
+      ×
+    </button>
+    <button
+      type="button"
+      id="album-lb-prev"
+      aria-label="上一张"
+      class="absolute left-3 sm:left-6 w-10 h-10 rounded-full bg-white/10 text-white hover:bg-white/20 text-2xl leading-none"
+    >
+      ‹
+    </button>
+    <figure class="max-w-3xl m-0">
+      <img id="album-lb-img" alt="" class="max-h-[80vh] mx-auto rounded-lg" />
+      <figcaption id="album-lb-caption" class="text-center text-gray-200 mt-3 text-sm"></figcaption>
+    </figure>
+    <button
+      type="button"
+      id="album-lb-next"
+      aria-label="下一张"
+      class="absolute right-3 sm:right-6 w-10 h-10 rounded-full bg-white/10 text-white hover:bg-white/20 text-2xl leading-none"
+    >
+      ›
+    </button>
+  </div>
+)}
+
+<script define:vars={{ items }}>
+  const lightbox = document.getElementById("album-lightbox");
+  if (lightbox) {
+    const lbImg = document.getElementById("album-lb-img");
+    const lbCaption = document.getElementById("album-lb-caption");
+    const thumbs = Array.from(document.querySelectorAll(".album-thumb"));
+    let current = 0;
+
+    function show(i) {
+      current = (i + items.length) % items.length;
+      lbImg.src = items[current].url;
+      lbImg.alt = items[current].caption || "相册照片";
+      lbCaption.textContent = items[current].caption || "";
+    }
+    function open(i) {
+      show(i);
+      lightbox.classList.remove("hidden");
+      lightbox.classList.add("flex");
+    }
+    function close() {
+      lightbox.classList.add("hidden");
+      lightbox.classList.remove("flex");
+    }
+
+    thumbs.forEach((t, idx) =>
+      t.addEventListener("click", () => open(Number(t.dataset.index)))
+    );
+    document.getElementById("album-lb-close")?.addEventListener("click", close);
+    document.getElementById("album-lb-prev")?.addEventListener("click", () => show(current - 1));
+    document.getElementById("album-lb-next")?.addEventListener("click", () => show(current + 1));
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) close();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (lightbox.classList.contains("hidden")) return;
+      if (e.key === "Escape") close();
+      if (e.key === "ArrowLeft") show(current - 1);
+      if (e.key === "ArrowRight") show(current + 1);
+    });
+  }
+</script>
