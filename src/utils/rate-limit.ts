@@ -23,13 +23,15 @@ export function getClientIp(request: Request): string {
  * @param identifier 用户标识（用户名或 IP）
  * @param limit     窗口内最大次数
  * @param windowSec 窗口长度（秒）
+ * @param increment 本次计入的额度，默认 1；批量上传可按张数传入
  */
 export async function rateLimit(
   request: Request,
   scope: string,
   identifier: string,
   limit: number,
-  windowSec: number
+  windowSec: number,
+  increment = 1
 ): Promise<RateLimitResult> {
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
@@ -39,12 +41,12 @@ export async function rateLimit(
 
   await SITE_DB.prepare(
     `INSERT INTO rate_limits (scope, identifier, hits, reset_at)
-     VALUES (?1, ?2, 1, ?3)
+     VALUES (?1, ?2, ?3, ?4)
      ON CONFLICT(scope, identifier) DO UPDATE SET
-       hits = CASE WHEN reset_at <= ?4 THEN 1 ELSE hits + 1 END,
-       reset_at = CASE WHEN reset_at <= ?4 THEN ?3 ELSE reset_at END`
+       hits = CASE WHEN reset_at <= ?5 THEN ?3 ELSE hits + ?3 END,
+       reset_at = CASE WHEN reset_at <= ?5 THEN ?4 ELSE reset_at END`
   )
-    .bind(scope, identifier, resetAt, now)
+    .bind(scope, identifier, increment, resetAt, now)
     .run();
 
   const row = await SITE_DB.prepare(
@@ -53,6 +55,6 @@ export async function rateLimit(
     .bind(scope, identifier)
     .first<{ hits: number }>();
 
-  const hits = row?.hits ?? 1;
+  const hits = row?.hits ?? increment;
   return { allowed: hits <= limit, remaining: Math.max(0, limit - hits) };
 }

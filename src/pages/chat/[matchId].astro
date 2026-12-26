@@ -48,7 +48,7 @@ const currentUserId = currentUser?.id;
             return (
               <div class={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
               <span class="text-xs text-gray-500 mb-1 ml-1 mr-1">
-                {isMe ? "我" : maskSensitive(msg.sender_name, words)} • {new Date(formatDateTime(msg.created_at) + 'Z').toLocaleString('zh-CN')}
+                {isMe ? "我" : maskSensitive(msg.sender_name, words)} • {formatDateTime(msg.created_at)}
               </span>
               <div class={`px-4 py-2 rounded-lg max-w-[80%] break-words ${isMe ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-white border border-gray-200 text-gray-800 rounded-tl-none'}`}>
                 {maskSensitive(msg.content, words)}
@@ -62,11 +62,11 @@ const currentUserId = currentUser?.id;
       <!-- 留言输入区 -->
       <form method="POST" action="/api/chat" class="flex gap-2">
         <input type="hidden" name="match_id" value={matchId} />
-        <input
-          type="text"
-          name="content"
-          required
-          placeholder="写下你的留言..."
+        <input 
+          type="text" 
+          name="content" 
+          required 
+          placeholder="写下你的留言..." 
           class="flex-1 border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           autocomplete="off"
         />

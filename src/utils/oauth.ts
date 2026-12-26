@@ -75,7 +75,7 @@ export const oauthConfigs: Record<string, any> = {
 export function getAuthUrl(provider: string, clientId: string, redirectUri: string, state: string) {
   const config = oauthConfigs[provider];
   if (!config) throw new Error("不支持的平台");
-
+  
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
@@ -83,7 +83,7 @@ export function getAuthUrl(provider: string, clientId: string, redirectUri: stri
     state: state,
     scope: config.scope,
   });
-
+  
   if (provider === 'wechat') {
     return `${config.authUrl}?${params.toString()}#wechat_redirect`;
   }
@@ -99,12 +99,12 @@ export async function handleCallback(provider: string, code: string, clientId: s
   if (provider === 'wechat') {
     const tokenRes = await fetch(`${config.tokenUrl}?appid=${clientId}&secret=${clientSecret}&code=${code}&grant_type=authorization_code`);
     const tokenData = await tokenRes.json();
-
+    
     if (!tokenData.access_token) throw new Error("微信Token获取失败");
 
     const userRes = await fetch(`${config.userUrl}?access_token=${tokenData.access_token}&openid=${tokenData.openid}`);
     const userData = await userRes.json();
-
+    
     return { providerUserId: tokenData.openid, nickname: userData.nickname, avatar: userData.headimgurl, profile: null };
   }
 

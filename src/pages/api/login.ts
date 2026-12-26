@@ -24,12 +24,12 @@ export const post: APIRoute = async ({ request, cookies }) => {
     return new Response(null, { status: 302, headers: { Location: "/login?error=wrong" } });
   }
 
-  // 在 getUserByUsername 之后
+// 在 getUserByUsername 之后
   if (user.email_verified !== 1) {
-    return new Response(null, {
-      status: 302,
-      headers: { Location: "/login?error=unverified" }
-    });
+  return new Response(null, { 
+    status: 302, 
+    headers: { Location: "/login?error=unverified" } 
+  });
   }
 
   const valid = await verifyPassword(password, user.password_hash);

@@ -118,7 +118,7 @@ const notice = params.get("notice");
                         </td>
                         <td class="px-4 py-3 text-sm font-medium text-gray-800 break-all">{w.word}</td>
                         <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
-                          {formatDateTime(w.created_at) ? new Date(formatDateTime(w.created_at) + "Z").toLocaleString("zh-CN") : "—"}
+                          {formatDateTime(w.created_at)}
                         </td>
                       </tr>
                     ))}

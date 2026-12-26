@@ -1,10 +1,11 @@
 ---
 import Header from "../components/Header.astro";
 import Layout from "../layouts/Layout.astro";
-import { searchUsers, countSearchUsers } from "../db";
+import { searchUsers, countSearchUsers, getSensitiveWords } from "../db";
 import type { SearchFilters } from "../db";
 import { maskSensitive } from "../utils/filter";
 
+const words = await getSensitiveWords(Astro.request);
 const username = Astro.locals.username;
 const q = Astro.url.searchParams;
 const submitted = q.get("search") === "1";
@@ -189,7 +190,7 @@ const buildPageUrl = (p: number) => {
             <option value="">区 / 县（不限）</option>
           </select>
         </div>
-        <p class="hint">选到哪一级就按哪一级搜。</p>
+        <p class="hint">选到哪一级就按哪一级搜，例如只选「江苏省」也能搜出全省的人。</p>
       </div>
 
       <div class="actions">
@@ -238,11 +239,11 @@ const buildPageUrl = (p: number) => {
 
                 <h3>
                   <a href={`/user/${u.username}`} class="hover:underline hover:text-indigo-600">
-                    {maskSensitive(u.nickname || u.username)}
+                    {maskSensitive(u.nickname || u.username, words)}
                   </a>
                 </h3>
 
-                {/* 必须用 !! 转布尔：两个 0 会让表达式返回 0，页面上就多一行 "0" */}
+                {/* 必须用 !! 转成布尔值：两个 0 相加的表达式会返回 0，页面上就多一行 "0" */}
                 {!!(u.has_weibo || u.has_qq) && (
                   <div class="badges">
                     {u.has_weibo ? <span class="badge weibo">微博</span> : null}
@@ -250,8 +251,8 @@ const buildPageUrl = (p: number) => {
                   </div>
                 )}
 
-                {u.location && <p class="loc">📍 {maskSensitive(u.location)}</p>}
-                {u.bio && <p class="bio">{maskSensitive(u.bio)}</p>}
+                {u.location && <p class="loc">📍 {maskSensitive(u.location, words)}</p>}
+                {u.bio && <p class="bio">{maskSensitive(u.bio, words)}</p>}
 
                 <div class="action">
                   <a class="btn-add" href={`/user/${u.username}`}>查看主页</a>

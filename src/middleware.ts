@@ -89,7 +89,7 @@ export const onRequest: MiddlewareHandler<Response> = async function onRequest(
     }
   }
 
-    const response = await next();
+  const response = await next();
 
   // 统一安全响应头（页面、API、静态资源一并加上）
   const csp = [
@@ -122,3 +122,4 @@ export const onRequest: MiddlewareHandler<Response> = async function onRequest(
 
   return response;
 };
+

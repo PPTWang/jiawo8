@@ -2,9 +2,10 @@
 import Header from "./Header.astro";
 import Layout from "../layouts/Layout.astro";
 import { maskSensitive } from "../utils/filter";
-import { getSensitiveWords, type OAuthMember } from "../db";
+import { getSensitiveWords, getSiteSettings, type OAuthMember } from "../db";
 
 const words = await getSensitiveWords(Astro.request);
+const settings = await getSiteSettings(Astro.request);
 
 interface Props {
   provider: "weibo" | "qq";
@@ -36,7 +37,7 @@ const svgQq = `<svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3
 const svg = provider === "weibo" ? svgWeibo : svgQq;
 
 // ---- 分享（与成员资料页同一套面板）----
-const siteName = import.meta.env.PUBLIC_SITE_NAME || "加我吧";
+const siteName = settings.site_name;
 // 分享出去的是不带参数的干净地址
 const shareUrl = new URL(Astro.url.pathname, Astro.url.origin).href;
 const shareTitle = `${title} | ${siteName}`;
@@ -96,9 +97,9 @@ const qqShareUrl = `https://connect.qq.com/widget/shareqq/index.html?url=${encod
                   (m.nickname || m.username).charAt(0).toUpperCase()
                 )}
               </div>
-              <h3>{maskSensitive(m.nickname || m.username)}</h3>
-              {m.location && <p class="loc">📍 {maskSensitive(m.location)}</p>}
-              {m.bio && <p class="bio">{maskSensitive(m.bio)}</p>}
+              <h3>{maskSensitive(m.nickname || m.username, words)}</h3>
+              {m.location && <p class="loc">📍 {maskSensitive(m.location, words)}</p>}
+              {m.bio && <p class="bio">{maskSensitive(m.bio, words)}</p>}
             </a>
           ))}
         </div>

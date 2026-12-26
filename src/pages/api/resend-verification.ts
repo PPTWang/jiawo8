@@ -34,7 +34,7 @@ export const post: APIRoute = async ({ request }) => {
     await setVerificationToken(request, user.id, token);
 
     const verifyUrl = `https://${domain}/verify?token=${token}`;
-
+    
     // 使用全局 sendMail
     const mailResult = await sendMail(request, {
       to: email,
@@ -44,7 +44,7 @@ export const post: APIRoute = async ({ request }) => {
     });
 
     if (!mailResult.success && !mailResult.throttled) {
-      console.error("重发验证邮件失败:", mailResult.error);
+       console.error("重发验证邮件失败:", mailResult.error);
     }
   }
 

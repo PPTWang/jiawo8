@@ -27,7 +27,7 @@ if (errorCode === "email_unverified") {
   <Header />
   <main class="max-w-md mx-auto mt-10 p-6 bg-white rounded-lg shadow border border-gray-100">
     <h1 class="text-2xl font-bold mb-6 text-center">创建新账号</h1>
-
+    
     {errorMsg && (
       <div class="text-red-600 bg-red-50 border border-red-200 p-3 rounded mb-4 text-sm font-medium">
         {errorMsg}
@@ -73,11 +73,11 @@ if (errorCode === "email_unverified") {
       </div>
       <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded hover:bg-indigo-700 transition-colors">注册</button>
     </form>
-
+    
     <p class="mt-6 text-center text-sm text-gray-600">
       已有账号？ <a href="/login" class="text-indigo-600 hover:underline font-medium">去登录</a>
     </p>
-
+    
     <div class="flex justify-center gap-4">
     <a href="/api/auth/login?provider=weibo" class="text-sm text-red-600 hover:underline">微博</a>
     <a href="/api/auth/login?provider=qq" class="text-sm text-blue-600 hover:underline">QQ</a>

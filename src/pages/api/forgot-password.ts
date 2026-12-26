@@ -26,14 +26,14 @@ export const post: APIRoute = async ({ request }) => {
     return new Response(null, { status: 302, headers: { Location: "/forgot-password?success=1" } });
   }
 
-  const user = getUserByEmail ? await getUserByEmail(request, email) : null;
-
+  const user = await getUserByEmail(request, email);
+  
   if (user) {
     const token = crypto.randomUUID();
     await setResetToken(request, email, token);
-
+    
     const resetUrl = `https://${domain}/reset-password?token=${token}`;
-
+    
     // 使用全局 sendMail
     const mailResult = await sendMail(request, {
       to: email,
@@ -41,7 +41,7 @@ export const post: APIRoute = async ({ request }) => {
       action: "reset_password",
       html: `<p>您好 ${user.username}，</p><p>请点击下方链接重置密码（1小时内有效）：</p><p><a href="${resetUrl}">${resetUrl}</a></p>`,
     });
-
+    
     if (!mailResult.success && !mailResult.throttled) {
       console.error("发送重置邮件失败:", mailResult.error);
     }

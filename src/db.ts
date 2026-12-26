@@ -31,6 +31,69 @@ export async function getNonce(
   return foundNonce;
 }
 
+// ============================================
+// 敏感词（数据库词表，后台批量增减）
+// ============================================
+
+// 隔离实例内短缓存，避免每次渲染都读 D1；增删后立即失效
+let sensitiveCache: { words: string[]; at: number } | null = null;
+const SENSITIVE_CACHE_TTL = 60 * 1000;
+
+export async function getSensitiveWords(request: Request): Promise<string[]> {
+  if (sensitiveCache && Date.now() - sensitiveCache.at < SENSITIVE_CACHE_TTL) {
+    return sensitiveCache.words;
+  }
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const result = await SITE_DB.prepare(
+    "SELECT word FROM sensitive_words ORDER BY id ASC"
+  ).all<{ word: string }>();
+  const words = (result.results || []).map((r) => r.word).filter(Boolean);
+  sensitiveCache = { words, at: Date.now() };
+  return words;
+}
+
+// 批量新增；自动去重、去空白，已存在的忽略
+export async function addSensitiveWords(
+  request: Request,
+  rawWords: string[]
+): Promise<{ added: number; skipped: number }> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const cleaned = [...new Set(rawWords.map((w) => w.trim()).filter(Boolean))];
+  let added = 0;
+  let skipped = 0;
+  for (const word of cleaned) {
+    try {
+      await SITE_DB.prepare(
+        "INSERT OR IGNORE INTO sensitive_words (word) VALUES (?1)"
+      )
+        .bind(word)
+        .run();
+      added++;
+    } catch {
+      skipped++;
+    }
+  }
+  sensitiveCache = null;
+  return { added, skipped };
+}
+
+// 按 id 批量删除
+export async function deleteSensitiveWords(
+  request: Request,
+  ids: number[]
+): Promise<void> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  for (const id of ids) {
+    await SITE_DB.prepare("DELETE FROM sensitive_words WHERE id = ?1")
+      .bind(id)
+      .run();
+  }
+  sensitiveCache = null;
+}
+
 
 export async function getUser(
   request: Request,
@@ -153,12 +216,11 @@ export async function createUser(
 ): Promise<number> {
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-
+  
   // 修改 SQL 语句，插入 email，并默认未验证
   const result = await SITE_DB.prepare(
     "INSERT INTO users (username, password_hash, email, email_verified, is_active, gender) VALUES (?1, ?2, ?3, 0, 0, ?4) RETURNING id"
   ).bind(username, passwordHash, email, gender).first<{ id: number }>();
-
   
   if (!result) throw new Error("Failed to create user");
   return result.id;
@@ -183,8 +245,8 @@ export async function createSession(
 // ============================================
 
 export interface UserProfile {
-  // ... 前面的字段保持不变
   id: number;
+  // ... 前面的字段保持不变
   privacy_nickname: number;
   privacy_location: number;
   privacy_bio: number;
@@ -194,9 +256,6 @@ export interface UserProfile {
   wechat_name: string | null;
   weibo_name: string | null;
   qq_name: string | null;
-  privacy_wechat: number;
-  privacy_weibo: number;
-  privacy_qq: number;
   privacy_wechat: number;
   privacy_weibo: number;
   privacy_qq: number;
@@ -215,7 +274,7 @@ export async function getProfile(
          bio, interests, avatar_url, is_active, last_seen, created_at,
          privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,
          wechat_name, weibo_name, qq_name,
-         privacy_wechat, privacy_weibo, privacy_qq,privacy_album,
+         privacy_wechat, privacy_weibo, privacy_qq, privacy_album,
          oauth_profile
   FROM users
   WHERE username = ?1`;
@@ -223,7 +282,6 @@ export async function getProfile(
   const row = await stmt.first<UserProfile>();
   return row ?? null;
 }
-
 
 export async function updateProfile(
   request: Request,
@@ -273,12 +331,11 @@ export async function updateProfile(
     .bind(
       data.nickname, data.gender, data.birthdate, data.location, data.bio, data.interests,
       data.privacy_nickname, data.privacy_location, data.privacy_bio, data.privacy_interests, data.privacy_avatar, data.privacy_birthdate,
-      data.privacy_wechat, data.privacy_weibo, data.privacy_qq,data.privacy_album,
+      data.privacy_wechat, data.privacy_weibo, data.privacy_qq, data.privacy_album,
       username
     )
     .run();
 }
-
 
 // ============================================
 // 发现与匹配逻辑
@@ -302,7 +359,7 @@ export async function getDiscoverableUser(
   const runtime = getRuntime(request);
   const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
   const query = `
-        SELECT u.id, u.username, u.nickname, u.bio, u.interests, u.location, u.birthdate,
+    SELECT u.id, u.username, u.nickname, u.bio, u.interests, u.location, u.birthdate,
       COALESCE(
         NULLIF(u.avatar_url, ''),
         NULLIF(CASE WHEN json_valid(u.oauth_profile) THEN json_extract(u.oauth_profile, '$.weibo.avatar') END, ''),
@@ -372,7 +429,6 @@ export async function recordAction(
   return { matched };
 }
 
-
 // ============================================
 // 获取匹配列表
 // ============================================
@@ -388,7 +444,6 @@ export interface MatchedUser {
   matched_at: string;
 }
 
-
 export async function getMatches(
   request: Request,
   currentUsername: string
@@ -403,7 +458,11 @@ export async function getMatches(
       u.id AS user_id,
       u.username,
       u.nickname,
-      u.avatar_url,
+      COALESCE(
+        NULLIF(u.avatar_url, ''),
+        NULLIF(CASE WHEN json_valid(u.oauth_profile) THEN json_extract(u.oauth_profile, '$.weibo.avatar') END, ''),
+        NULLIF(CASE WHEN json_valid(u.oauth_profile) THEN json_extract(u.oauth_profile, '$.qq.avatar') END, '')
+      ) AS avatar_url,
       u.location,
       u.bio,
       m.created_at AS matched_at
@@ -567,7 +626,6 @@ export interface PublicProfile {
   oauth_profile: string | null;
 }
 
-
 // 根据用户名获取公开资料（不包含密码等敏感信息）
 export async function getPublicProfile(
   request: Request,
@@ -578,11 +636,9 @@ export async function getPublicProfile(
   
   const query = `
     SELECT id, username, nickname, gender, birthdate, location, bio, interests, avatar_url, created_at,
-           privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,
+           privacy_nickname, privacy_location, privacy_bio, privacy_interests, privacy_avatar, privacy_birthdate,
            wechat_name, weibo_name, qq_name,
-           privacy_wechat, privacy_weibo, privacy_qq,
-           wechat_name, weibo_name, qq_name,
-           privacy_wechat, privacy_weibo, privacy_qq,privacy_album,
+           privacy_wechat, privacy_weibo, privacy_qq, privacy_album,
            oauth_profile
     FROM users
     WHERE username = ?1 AND is_active = 1
@@ -754,6 +810,9 @@ export async function getUserOAuths(request: Request, username: string) {
   return result.results?.map((r: any) => r.provider) || [];
 }
 
+
+
+
 // ============================================
 // 第三方注册补全性别（方案 A）
 // ============================================
@@ -784,6 +843,7 @@ export async function setGenderIfEmpty(
   ).bind(gender, username).run();
   return (res.meta?.changes ?? 0) > 0;
 }
+
 
 // ============================================
 // 第三方推广页：最新绑定某平台的成员
@@ -820,6 +880,7 @@ export async function getLatestOAuthMembers(
   return result.results || [];
 }
 
+
 // ============================================
 // 成员搜索
 // ============================================
@@ -836,7 +897,6 @@ export interface SearchFilters {
   weibo: "yes" | "no" | null;
   qq: "yes" | "no" | null;
 }
-
 
 export interface SearchUser {
   id: number;
@@ -892,7 +952,6 @@ function buildSearchWhere(currentUsername: string | null, filters: SearchFilters
     where.push("u.location LIKE ?");
     binds.push(`%${filters.district}%`);
   }
-
 
   if (filters.interests) {
     where.push("u.interests LIKE ?");
@@ -959,69 +1018,6 @@ export async function countSearchUsers(
   const sql = `SELECT COUNT(*) AS total FROM users u WHERE ${where.join(" AND ")}`;
   const row = await SITE_DB.prepare(sql).bind(...binds).first<{ total: number }>();
   return row?.total ?? 0;
-}
-
-// ============================================
-// 敏感词（数据库词表，后台批量增减）
-// ============================================
-
-// 隔离实例内短缓存，避免每次渲染都读 D1；增删后立即失效
-let sensitiveCache: { words: string[]; at: number } | null = null;
-const SENSITIVE_CACHE_TTL = 60 * 1000;
-
-export async function getSensitiveWords(request: Request): Promise<string[]> {
-  if (sensitiveCache && Date.now() - sensitiveCache.at < SENSITIVE_CACHE_TTL) {
-    return sensitiveCache.words;
-  }
-  const runtime = getRuntime(request);
-  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  const result = await SITE_DB.prepare(
-    "SELECT word FROM sensitive_words ORDER BY id ASC"
-  ).all<{ word: string }>();
-  const words = (result.results || []).map((r) => r.word).filter(Boolean);
-  sensitiveCache = { words, at: Date.now() };
-  return words;
-}
-
-// 批量新增；自动去重、去空白，已存在的忽略
-export async function addSensitiveWords(
-  request: Request,
-  rawWords: string[]
-): Promise<{ added: number; skipped: number }> {
-  const runtime = getRuntime(request);
-  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  const cleaned = [...new Set(rawWords.map((w) => w.trim()).filter(Boolean))];
-  let added = 0;
-  let skipped = 0;
-  for (const word of cleaned) {
-    try {
-      await SITE_DB.prepare(
-        "INSERT OR IGNORE INTO sensitive_words (word) VALUES (?1)"
-      )
-        .bind(word)
-        .run();
-      added++;
-    } catch {
-      skipped++;
-    }
-  }
-  sensitiveCache = null;
-  return { added, skipped };
-}
-
-// 按 id 批量删除
-export async function deleteSensitiveWords(
-  request: Request,
-  ids: number[]
-): Promise<void> {
-  const runtime = getRuntime(request);
-  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
-  for (const id of ids) {
-    await SITE_DB.prepare("DELETE FROM sensitive_words WHERE id = ?1")
-      .bind(id)
-      .run();
-  }
-  sensitiveCache = null;
 }
 
 // ============================================
@@ -1133,7 +1129,7 @@ export async function reviewBlockedImage(
   reviewer: string
 ): Promise<BlockedImageRow | null> {
   const runtime = getRuntime(request);
-  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const { SITE_DB } = runtime.env as { D1Database };
   const status: BlockedReviewStatus = action === "approve" ? "approved" : "rejected";
   await SITE_DB.prepare(
     `UPDATE blocked_images
@@ -1145,7 +1141,10 @@ export async function reviewBlockedImage(
   return getBlockedImage(request, id);
 }
 
+// ============================================
 // 后台：用户管理
+// ============================================
+
 export interface AdminUserRow {
   id: number;
   username: string;
@@ -1176,6 +1175,7 @@ function adminUserWhere(keyword?: string): {
   return { where: "", binds: [] };
 }
 
+/** 后台用户列表（含禁用 / 未验证），按注册时间倒序分页。 */
 export async function listAdminUsers(
   request: Request,
   offset = 0,
@@ -1215,6 +1215,7 @@ export async function countAdminUsers(
   return row?.total ?? 0;
 }
 
+/** 启用 / 禁用用户；禁用后该账号无法登录。 */
 export async function setAdminUserActive(
   request: Request,
   userId: number,
@@ -1227,7 +1228,10 @@ export async function setAdminUserActive(
     .run();
 }
 
+// ============================================
 // 后台：站点设置（key-value）
+// ============================================
+
 export interface SiteSettings {
   site_name: string;
   tagline: string;
@@ -1242,9 +1246,11 @@ function defaultSettings(): SiteSettings {
   };
 }
 
+// 隔离实例内短缓存：设置不常改，避免每个页面请求都查一次 D1；保存后立即失效
 let settingsCache: { data: SiteSettings; at: number } | null = null;
 const SETTINGS_CACHE_TTL = 60 * 1000;
 
+/** 读取站点设置；表里缺省的项回退到环境变量 / 内置默认值。 */
 export async function getSiteSettings(request: Request): Promise<SiteSettings> {
   const fallback = defaultSettings();
   if (settingsCache && Date.now() - settingsCache.at < SETTINGS_CACHE_TTL) {
@@ -1270,6 +1276,7 @@ export async function getSiteSettings(request: Request): Promise<SiteSettings> {
   }
 }
 
+/** UPSERT 站点设置；空串表示清空该项（回退默认）。 */
 export async function saveSiteSettings(
   request: Request,
   patch: Partial<SiteSettings>

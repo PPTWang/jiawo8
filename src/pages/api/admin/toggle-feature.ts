@@ -4,10 +4,10 @@ import { getRuntime } from "@astrojs/cloudflare/runtime";
 export const post: APIRoute = async ({ request, locals }) => {
   const runtime = getRuntime(request);
   const env = runtime?.env as Record<string, string> | undefined;
-
+  
   const site_owner = env?.PUBLIC_SITE_OWNER || import.meta.env.PUBLIC_SITE_OWNER;
   const adminPath = env?.PUBLIC_ADMIN_PATH || import.meta.env.PUBLIC_ADMIN_PATH || "admin-999";
-
+  
   // 安全校验
   if (locals.username !== site_owner) {
     return new Response(null, { status: 302, headers: { Location: "/" } });
@@ -26,8 +26,8 @@ export const post: APIRoute = async ({ request, locals }) => {
   }
 
   // 关键修复：动态跳转回自定义后台路径
-  return new Response(null, {
-    status: 302,
-    headers: { Location: `/${adminPath}/feedback` }
+  return new Response(null, { 
+    status: 302, 
+    headers: { Location: `/${adminPath}/feedback` } 
   });
 };

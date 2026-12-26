@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { getRuntime } from "@astrojs/cloudflare/runtime";
 import { detectImageType, stripImageMetadata, IMAGE_META } from "../../utils/image";
+import { moderateImage } from "../../utils/moderation";
 import { recordBlockedImage } from "../../db";
 
 const ALLOWED_PROVIDERS = ["weibo", "qq"];
@@ -25,7 +26,7 @@ export const post: APIRoute = async ({ request, locals }) => {
 
   const runtime = getRuntime(request);
   const env = runtime.env as Env;
-  const { SITE_DB, AVATAR_BUCKET, AI } = env;
+  const { SITE_DB, AVATAR_BUCKET } = env;
 
   const userRecord = await SITE_DB.prepare(
     "SELECT id, last_avatar_update, oauth_profile FROM users WHERE username = ?1"
@@ -95,41 +96,37 @@ export const post: APIRoute = async ({ request, locals }) => {
   // 5. 剥离 EXIF / 文本注释等元数据
   const cleaned = stripImageMetadata(original, type);
 
-  // 6. AI 审核，和上传头像用同一套规则
-  try {
-    const aiResponse = (await AI.run("@cf/microsoft/resnet-50", {
-      image: Array.from(cleaned),
-    })) as { label: string; score: number }[];
+  // 6. 内容审核：resnet-50 标签层 + 专用 NSFW 分类器（已配置时串联）
+  const result = await moderateImage(env, cleaned, meta.contentType);
 
-    const blockedLabels = ["bikini", "brassiere", "cleavage", "negligee", "maillot", "swimming trunks"];
-    const hit = aiResponse?.find(
-      (p) => blockedLabels.includes(p.label.toLowerCase()) && p.score > 0.7
-    );
+  if (result.blocked) {
+    // 留档：原始字节存入 R2 blocked/，D1 记录便于申诉复核
+    const storagePath = `blocked/${userRecord.id}-oauth-${Date.now()}.${meta.ext}`;
+    await AVATAR_BUCKET.put(storagePath, original, {
+      httpMetadata: { contentType: meta.contentType },
+    });
+    await recordBlockedImage(request, {
+      userId: userRecord.id,
+      username,
+      source: "oauth",
+      provider,
+      reason:
+        result.reason === "model_error"
+          ? "model_error"
+          : result.source === "nsfw_api"
+            ? "nsfw_block"
+            : "resnet50_block",
+      aiLabel: result.label,
+      aiScore: result.score,
+      storagePath,
+      fileSize: original.byteLength,
+      contentType: meta.contentType,
+    });
 
-    if (hit) {
-      // 留档：原始字节存入 R2 blocked/，D1 记录便于申诉复核
-      const storagePath = `blocked/${userRecord.id}-oauth-${Date.now()}.${meta.ext}`;
-      await AVATAR_BUCKET.put(storagePath, original, {
-        httpMetadata: { contentType: meta.contentType },
-      });
-      await recordBlockedImage(request, {
-        userId: userRecord.id,
-        username,
-        source: "oauth",
-        provider,
-        reason: "ai_blocked",
-        aiLabel: hit.label,
-        aiScore: hit.score,
-        storagePath,
-        fileSize: original.byteLength,
-        contentType: meta.contentType,
-      });
-      console.warn("AI 拦截到疑似违规的第三方头像:", hit.label, hit.score);
-      return json({ error: "该头像包含不适当内容，请手动上传一张合适的图片" }, 400);
+    if (result.reason === "model_error") {
+      return json({ error: "图片审核服务异常，请稍后再试" }, 500);
     }
-  } catch (aiError: any) {
-    console.error("AI审核失败 - 错误信息:", aiError?.message);
-    return json({ error: "图片审核服务异常，请稍后再试" }, 500);
+    return json({ error: "该头像包含不适当内容，请手动上传一张合适的图片" }, 400);
   }
 
   // 7. 写入 R2 并更新数据库

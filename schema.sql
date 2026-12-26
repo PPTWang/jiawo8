@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS users (
     privacy_wechat INTEGER DEFAULT 0,
     privacy_weibo INTEGER DEFAULT 0,
     privacy_qq INTEGER DEFAULT 0,
+    privacy_album INTEGER DEFAULT 0,       -- 相册可见性：0=所有人 1=仅自己 2=仅配对的人
     -- 第三方账号展示名
     wechat_name TEXT,
     weibo_name TEXT,
@@ -125,6 +126,13 @@ CREATE TABLE IF NOT EXISTS sessions (
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
 
+-- 每次请求都按 session_id 查会话，补索引避免全表扫描
+CREATE INDEX IF NOT EXISTS idx_sessions_session_id ON sessions (session_id);
+-- 按邮箱查用户（找回密码 / 重发验证）补索引
+CREATE INDEX IF NOT EXISTS idx_users_email ON users (email);
+-- 首页 / 发现列表按启用且已验证过滤，补联合索引避免全表扫描
+CREATE INDEX IF NOT EXISTS idx_users_active_verified ON users (is_active, email_verified);
+
 
 -- ---------- 邮件发送日志（60 秒频控） ----------
 CREATE TABLE IF NOT EXISTS email_logs (
@@ -141,6 +149,20 @@ CREATE TABLE IF NOT EXISTS nonces (
     expiration_timestamp INTEGER
 );
 
+-- ---------- 敏感词 ----------
+CREATE TABLE IF NOT EXISTS sensitive_words (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    word TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ---------- 站点设置（key-value，后台可改） ----------
+CREATE TABLE IF NOT EXISTS site_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 
 -- ---------- 留言板 ----------
 CREATE TABLE IF NOT EXISTS messages (
@@ -151,6 +173,69 @@ CREATE TABLE IF NOT EXISTS messages (
     nickname TEXT,
     is_featured INTEGER DEFAULT 0
 );
+
+-- 首页精选留言按 is_featured 过滤并按时间倒序，补索引避免全表扫描
+CREATE INDEX IF NOT EXISTS idx_messages_featured ON messages (is_featured, time_created DESC);
+
+-- ---------- 写接口限流计数（滑动窗口，按 scope + 标识） ----------
+CREATE TABLE IF NOT EXISTS rate_limits (
+    scope TEXT NOT NULL,
+    identifier TEXT NOT NULL,
+    hits INTEGER DEFAULT 1,
+    reset_at INTEGER NOT NULL,
+    PRIMARY KEY (scope, identifier)
+);
+
+-- ---------- 被拦截图片留档（便于申诉 / 人工复核） ----------
+CREATE TABLE IF NOT EXISTS blocked_images (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    username TEXT,
+    source TEXT,
+    provider TEXT,
+    reason TEXT,
+    ai_label TEXT,
+    ai_score REAL,
+    storage_path TEXT,
+    file_size INTEGER,
+    content_type TEXT,
+    review_status TEXT NOT NULL DEFAULT 'pending',  -- pending / approved / rejected
+    reviewed_by TEXT,
+    reviewed_at TEXT,
+    review_note TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 线上已有库（建表时缺复核字段）按需执行：
+-- ALTER TABLE blocked_images ADD COLUMN review_status TEXT NOT NULL DEFAULT 'pending';
+-- ALTER TABLE blocked_images ADD COLUMN reviewed_by TEXT;
+-- ALTER TABLE blocked_images ADD COLUMN reviewed_at TEXT;
+-- ALTER TABLE blocked_images ADD COLUMN review_note TEXT;
+
+
+-- ---------- 个人相册 ----------
+CREATE TABLE IF NOT EXISTS album_photos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,                  -- 归属用户，来自会话，不接受前端传值
+    storage_path TEXT NOT NULL,                 -- R2 相对路径，如 albums/12-1735000000000.jpg
+    caption TEXT,                               -- 单句说明，可空；展示时再过敏感词
+    sort_order INTEGER NOT NULL DEFAULT 0,      -- 站内排序（M1 按上传时间，预留排序位）
+    file_size INTEGER,                          -- 字节数，用于容量统计 / 滥用排查
+    content_type TEXT,                          -- image/jpeg | image/png | image/webp
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP,                       -- 预留软删除位；M1 以硬删除为准
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- 资料页按用户取有效照片，按排序 / 时间倒序
+CREATE INDEX IF NOT EXISTS idx_album_photos_user
+  ON album_photos (user_id, deleted_at, sort_order DESC, id DESC);
+-- 后台按时间倒序排查
+CREATE INDEX IF NOT EXISTS idx_album_photos_created
+  ON album_photos (created_at DESC);
+
+-- 线上已有库（users 表缺相册隐私列）按需执行：
+-- ALTER TABLE users ADD COLUMN privacy_album INTEGER DEFAULT 0;
 
 
 -- ---------- 模板遗留表（代码里仍有引用，保留） ----------
@@ -181,48 +266,3 @@ CREATE TABLE IF NOT EXISTS featured_posts (
     url TEXT,
     created_at DATE
 );
-
--- ---------- 敏感词 ----------
-CREATE TABLE IF NOT EXISTS sensitive_words (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    word TEXT NOT NULL UNIQUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- ---------- 写接口限流计数（滑动窗口，按 scope + 标识） ----------
-CREATE TABLE IF NOT EXISTS rate_limits (
-    scope TEXT NOT NULL,
-    identifier TEXT NOT NULL,
-    hits INTEGER DEFAULT 1,
-    reset_at INTEGER NOT NULL,
-    PRIMARY KEY (scope, identifier)
-);
-
--- ---------- 被拦截图片留档（便于申诉 / 复核） ----------
-CREATE TABLE IF NOT EXISTS blocked_images (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER,
-    username TEXT,
-    source TEXT,
-    provider TEXT,
-    reason TEXT,
-    ai_label TEXT,
-    ai_score REAL,
-    storage_path TEXT,
-    file_size INTEGER,
-    content_type TEXT,
-    review_status TEXT NOT NULL DEFAULT 'pending',  -- pending / approved / rejected
-    reviewed_by TEXT,
-    reviewed_at TEXT,
-    review_note TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- 首页 / 发现列表按启用且已验证过滤，补联合索引避免全表扫描
-CREATE INDEX IF NOT EXISTS idx_users_active_verified ON users (is_active, email_verified);
-
--- 首页精选留言按 is_featured 过滤并按时间倒序，补索引避免全表扫描
-CREATE INDEX IF NOT EXISTS idx_messages_featured ON messages (is_featured, time_created DESC);
-
-
-

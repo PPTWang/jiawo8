@@ -20,7 +20,7 @@ export function processPrivacy(
     return true;
   };
 
-  // 1. 强制公开字段：username, nickname, avatar_url, gender
+  // 1. 强制公开字段：username, nickname, avatar_url, gender 
   // （这里不做任何隐藏处理，直接保留原值）
 
   // 2. 其他字段根据隐私设置判断

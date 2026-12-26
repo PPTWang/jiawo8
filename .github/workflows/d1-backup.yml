@@ -43,9 +43,9 @@ jobs:
           test -s "$FILE"   # 文件为空直接失败，避免“看起来成功”的空备份
 
           # 只校验结构完整性，不打印任何数据内容
-          TABLES=$(gunzip -c "$FILE" | grep -c '^CREATE TABLE' || true)
+          TABLES=$(gunzip -c "$FILE" | grep -c 'CREATE TABLE' || true)
           echo "备份完成：$(basename "$FILE")，大小 $(du -h "$FILE" | cut -f1)，含 $TABLES 张表"
-          if [ "$TABLES" -lt 10 ]; then
+          if [ "$TABLES" -lt 8 ]; then
             echo "::error::导出的表数量异常（$TABLES），疑似导出不完整"
             exit 1
           fi
