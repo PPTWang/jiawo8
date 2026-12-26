@@ -25,5 +25,5 @@ bucket_name = "jiawo8-avatars"
 binding = "AI"
 
 [vars]
-NSFW_API_ENDPOINT = "https://xxxxxx.endpoints.huggingface.cloud"
+NSFW_API_ENDPOINT = "https://api.sightengine.com"
 NSFW_THRESHOLD = "0.7"
