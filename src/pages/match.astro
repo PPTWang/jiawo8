@@ -1,0 +1,417 @@
+---
+import Header from "../components/Header.astro";
+import Layout from "../layouts/Layout.astro";
+import {
+  getProfile,
+  getSensitiveWords,
+  matchUsersSameCity,
+  matchUsersSameProvince,
+  matchUsersSameBirthday,
+  matchUsersSameAge,
+  matchUsersWithInterests,
+} from "../db";
+import type { QuickMatchUser } from "../db";
+import { maskSensitive } from "../utils/filter";
+
+const LIMIT = 24;
+
+const words = await getSensitiveWords(Astro.request);
+const username = Astro.locals.username;
+const profile = username ? await getProfile(Astro.request, username) : null;
+
+// ok 可看；none 自己没填；incomplete 填了但粒度不够；private 填了但没公开
+type State = "ok" | "none" | "incomplete" | "private";
+
+// location 存成「中国 江苏省 苏州市 姑苏区」这种空格拼接串；海外只到国家一级
+function parseRegion(loc: string | null) {
+  const raw = (loc ?? "").trim();
+  if (!raw) return { province: null as string | null, city: null as string | null };
+  const parts = raw.split(/\s+/).filter(Boolean);
+  if (parts[0] === "中国") {
+    return { province: parts[1] ?? null, city: parts[2] ?? null };
+  }
+  return { province: null, city: null };
+}
+
+function splitInterests(v: string | null): string[] {
+  return (v ?? "")
+    .split(/[,，、;；]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+// 只显示双方共有的爱好（包含关系也算，容忍「电影」与「看电影」这类写法差异）
+function sharedInterests(mine: string[], theirs: string | null): string[] {
+  const list = splitInterests(theirs);
+  return mine.filter((i) => list.some((x) => x === i || x.includes(i) || i.includes(x)));
+}
+
+function formatMonthDay(birthdate: string | null): string {
+  if (!birthdate || birthdate.length < 10) return "";
+  const [mm, dd] = birthdate.slice(5, 10).split("-");
+  return `${Number(mm)} 月 ${Number(dd)} 日`;
+}
+
+const locationVal = (profile?.location ?? "").trim();
+const privacyLocation = Number(profile?.privacy_location ?? 0);
+const region = parseRegion(locationVal);
+
+const birthdateVal = (profile?.birthdate ?? "").trim();
+const birthValid = /^\d{4}-\d{2}-\d{2}$/.test(birthdateVal);
+const monthDay = birthValid ? birthdateVal.slice(5, 10) : null;
+const birthYear = birthValid ? Number(birthdateVal.slice(0, 4)) : null;
+const privacyBirth = Number(profile?.privacy_birthdate ?? 0);
+
+const myInterests = splitInterests(profile?.interests ?? null).slice(0, 5);
+const privacyInterests = Number(profile?.privacy_interests ?? 0);
+
+const cityState: State = !locationVal
+  ? "none"
+  : privacyLocation !== 0
+    ? "private"
+    : region.city
+      ? "ok"
+      : "incomplete";
+const provinceState: State = !locationVal
+  ? "none"
+  : privacyLocation !== 0
+    ? "private"
+    : region.province
+      ? "ok"
+      : "incomplete";
+const birthdayState: State = !birthValid
+  ? "none"
+  : privacyBirth !== 0
+    ? "private"
+    : monthDay
+      ? "ok"
+      : "incomplete";
+const ageState: State = !birthValid
+  ? "none"
+  : privacyBirth !== 0
+    ? "private"
+    : birthYear
+      ? "ok"
+      : "incomplete";
+const interestsState: State = !profile?.interests
+  ? "none"
+  : privacyInterests !== 0
+    ? "private"
+    : myInterests.length
+      ? "ok"
+      : "none";
+
+type Bucket = {
+  key: "city" | "province" | "birthday" | "age" | "interests";
+  title: string;
+  desc: string;
+  state: State;
+  own: string | null;
+  users: QuickMatchUser[];
+  allHref: string | null;
+};
+
+let sameCity: QuickMatchUser[] = [];
+let sameProvince: QuickMatchUser[] = [];
+let sameBirthday: QuickMatchUser[] = [];
+let sameAge: QuickMatchUser[] = [];
+let sameInterests: QuickMatchUser[] = [];
+
+if (username && profile) {
+  [sameCity, sameProvince, sameBirthday, sameAge, sameInterests] = await Promise.all([
+    cityState === "ok"
+      ? matchUsersSameCity(Astro.request, username, region.city as string, LIMIT)
+      : Promise.resolve<QuickMatchUser[]>([]),
+    provinceState === "ok"
+      ? matchUsersSameProvince(Astro.request, username, region.province as string, LIMIT)
+      : Promise.resolve<QuickMatchUser[]>([]),
+    birthdayState === "ok"
+      ? matchUsersSameBirthday(Astro.request, username, monthDay as string, LIMIT)
+      : Promise.resolve<QuickMatchUser[]>([]),
+    ageState === "ok" && birthYear
+      ? matchUsersSameAge(Astro.request, username, birthYear, 3, LIMIT)
+      : Promise.resolve<QuickMatchUser[]>([]),
+    interestsState === "ok"
+      ? matchUsersWithInterests(Astro.request, username, myInterests, LIMIT)
+      : Promise.resolve<QuickMatchUser[]>([]),
+  ]);
+}
+
+const buckets: Bucket[] = [
+  {
+    key: "city",
+    title: "同城老乡",
+    desc: "和你在同一座城市的会员",
+    state: cityState,
+    own: region.city,
+    users: sameCity,
+    allHref: region.city ? `/search?search=1&city=${encodeURIComponent(region.city)}` : null,
+  },
+  {
+    key: "province",
+    title: "同省同乡",
+    desc: "和你在同一省份（只填到省的会员也能用）",
+    state: provinceState,
+    own: region.province,
+    users: sameProvince,
+    allHref: region.province
+      ? `/search?search=1&prov=${encodeURIComponent(region.province)}`
+      : null,
+  },
+  {
+    key: "birthday",
+    title: "同一天生日",
+    desc: "月日和你相同，不比对年份",
+    state: birthdayState,
+    own: monthDay ? formatMonthDay(birthdateVal) : null,
+    users: sameBirthday,
+    allHref: null,
+  },
+  {
+    key: "age",
+    title: "同龄人",
+    desc: "出生年份与你相差不超过 3 年",
+    state: ageState,
+    own: birthYear ? `${birthYear} 年生` : null,
+    users: sameAge,
+    allHref: null,
+  },
+  {
+    key: "interests",
+    title: "兴趣相投",
+    desc: "至少有一项爱好与你相同",
+    state: interestsState,
+    own: myInterests.length ? myInterests.join("、") : null,
+    users: sameInterests,
+    allHref:
+      myInterests.length > 0
+        ? `/search?search=1&interests=${encodeURIComponent(myInterests[0])}`
+        : null,
+  },
+];
+
+// 各门槛未达时的引导文案
+function lockedText(b: Bucket): string {
+  if (b.state === "none") {
+    if (b.key === "city" || b.key === "province") return "你还没有填写所在地。";
+    if (b.key === "birthday" || b.key === "age") return "你还没有填写出生日期。";
+    return "你还没有填写兴趣爱好。";
+  }
+  if (b.state === "incomplete") {
+    return "你的所在地只填到了省份，补充到城市后才能按城市匹配。";
+  }
+  return "你把这项资料设成了不公开。改成「所有人可见」后才能查看这组匹配。";
+}
+---
+
+<Layout title="快速匹配">
+  <Header />
+  <main>
+    {
+      !username || !profile ? (
+        <div class="text-center mt-10">
+          <p>
+            请 <a href="/login" class="link">登录</a> 后使用快速匹配。
+          </p>
+        </div>
+      ) : (
+        <div>
+          <h1 class="page-title">快速匹配</h1>
+          <p class="tip">
+            按预设条件一键找人。结果只显示<strong>愿意公开对应资料</strong>的会员；
+            你自己也要填好该项并设为「所有人可见」才能查看，否则会提示你先去补充。
+          </p>
+
+          {buckets.map((b) => (
+            <section class="bucket">
+              <div class="bucket-head">
+                <div>
+                  <h2>{b.title}</h2>
+                  <p class="bucket-desc">{b.desc}</p>
+                </div>
+                {b.state === "ok" && b.own ? (
+                  <span class="own">你的：{b.own}</span>
+                ) : null}
+              </div>
+
+              {b.state !== "ok" ? (
+                <div class="locked">
+                  <p>{lockedText(b)}</p>
+                  <a href="/profile" class="btn-go">去完善资料 →</a>
+                </div>
+              ) : b.users.length === 0 ? (
+                <p class="empty">暂时没有符合这一条的会员，过段时间再来看看。</p>
+              ) : (
+                <>
+                  <p class="count">
+                    找到 {b.users.length} 位
+                    {b.users.length >= LIMIT ? "（仅显示前 24 位）" : ""}
+                    {b.allHref ? (
+                      <>
+                        {" · "}
+                        <a href={b.allHref} class="link">在搜索页查看全部 →</a>
+                      </>
+                    ) : null}
+                  </p>
+                  <div class="user-grid">
+                    {b.users.map((u) => {
+                      const shared = b.key === "interests" ? sharedInterests(myInterests, u.interests) : [];
+                      return (
+                        <div class="user-card">
+                          <div class="avatar">
+                            <span class="initial">{(u.nickname || u.username).charAt(0).toUpperCase()}</span>
+                            {u.avatar_url && (
+                              <img
+                                src={u.avatar_url}
+                                alt="avatar"
+                                loading="lazy"
+                                referrerpolicy="no-referrer"
+                                onerror="this.remove()"
+                              />
+                            )}
+                          </div>
+
+                          <h3>
+                            <a href={`/user/${u.username}`}>
+                              {maskSensitive(u.nickname || u.username, words)}
+                            </a>
+                          </h3>
+
+                          {!!(u.has_weibo || u.has_qq) && (
+                            <div class="badges">
+                              {u.has_weibo ? <span class="badge weibo">微博</span> : null}
+                              {u.has_qq ? <span class="badge qq">QQ</span> : null}
+                            </div>
+                          )}
+
+                          {(b.key === "city" || b.key === "province") && u.location && (
+                            <p class="loc">📍 {maskSensitive(u.location, words)}</p>
+                          )}
+                          {b.key === "birthday" && u.birthdate && (
+                            <p class="loc">🎂 {formatMonthDay(u.birthdate)}</p>
+                          )}
+                          {b.key === "age" && u.birthdate && (
+                            <p class="loc">🎂 {u.birthdate.slice(0, 4)} 年生</p>
+                          )}
+                          {b.key === "interests" && shared.length > 0 && (
+                            <div class="shared">
+                              {shared.slice(0, 3).map((i) => (
+                                <span class="tag">{maskSensitive(i, words)}</span>
+                              ))}
+                            </div>
+                          )}
+
+                          <div class="action">
+                            <a class="btn-add" href={`/user/${u.username}`}>查看主页</a>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </section>
+          ))}
+        </div>
+      )
+    }
+  </main>
+</Layout>
+
+<style>
+  main { margin: auto; padding: 2rem 1.5rem 3rem; max-width: 78ch; }
+
+  .page-title { font-size: 1.5rem; font-weight: 700; text-align: center; margin-bottom: 1rem; }
+  .tip {
+    font-size: 0.85rem;
+    color: #4b5563;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1.75rem;
+    line-height: 1.6;
+  }
+  .link { color: #4f46e5; text-decoration: underline; }
+
+  .bucket { border-top: 1px solid #eee; padding-top: 1.5rem; margin-top: 1.5rem; }
+  .bucket:first-of-type { border-top: none; margin-top: 0; }
+  .bucket-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+  .bucket-head h2 { font-size: 1.1rem; font-weight: 700; color: #111827; }
+  .bucket-desc { font-size: 0.8rem; color: #9ca3af; margin-top: 0.2rem; }
+  .own { font-size: 0.75rem; color: #4f46e5; background: #eef2ff; border-radius: 999px; padding: 0.15rem 0.6rem; }
+
+  .locked {
+    margin-top: 0.9rem;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 8px;
+    padding: 0.9rem 1rem;
+    font-size: 0.85rem;
+    color: #92400e;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+  .btn-go { color: #b45309; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .btn-go:hover { text-decoration: underline; }
+
+  .empty { margin-top: 0.9rem; font-size: 0.85rem; color: #9ca3af; }
+  .count { font-size: 0.8rem; color: #6b7280; margin: 0.75rem 0 0.75rem; }
+
+  .user-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 0.9rem; }
+  .user-card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 1.1rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .avatar {
+    position: relative;
+    width: 60px;
+    height: 60px;
+    background: #e0e7ff;
+    color: #4f46e5;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    font-weight: bold;
+    margin-bottom: 0.6rem;
+    overflow: hidden;
+  }
+  .avatar .initial { line-height: 1; }
+  .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .user-card h3 { font-weight: 600; font-size: 1rem; margin-bottom: 0.25rem; }
+  .user-card h3 a { color: inherit; text-decoration: none; }
+  .user-card h3 a:hover { color: #4f46e5; text-decoration: underline; }
+  .badges { display: flex; gap: 0.3rem; margin-bottom: 0.3rem; }
+  .badge { font-size: 0.65rem; padding: 0.05rem 0.4rem; border-radius: 999px; color: #fff; }
+  .badge.weibo { background: #e6162d; }
+  .badge.qq { background: #1ebafc; }
+  .loc { font-size: 0.76rem; color: #6b7280; margin-bottom: 0.5rem; }
+  .shared { display: flex; flex-wrap: wrap; gap: 0.25rem; justify-content: center; margin-bottom: 0.5rem; }
+  .tag { font-size: 0.7rem; color: #4338ca; background: #eef2ff; border-radius: 999px; padding: 0.1rem 0.45rem; }
+  .action { margin-top: auto; width: 100%; }
+  .btn-add {
+    display: block;
+    width: 100%;
+    background: #4f46e5;
+    color: #fff;
+    text-align: center;
+    text-decoration: none;
+    padding: 0.4rem;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: background 0.2s;
+  }
+  .btn-add:hover { background: #4338ca; }
+</style>

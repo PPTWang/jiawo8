@@ -1425,3 +1425,180 @@ export async function deleteAlbumPhotoOwned(
     .run();
   return existing;
 }
+
+// ============================================
+// 快速匹配（同城 / 同省 / 同生日 / 同龄 / 同爱好）
+// 口径：只返回对「对应资料」设为所有人可见（privacy_* = 0）的会员。
+// 为此 SELECT 里用 CASE 直接把非公开字段置空，即便调用方遗漏判断也不下发私有值。
+// 自己是否具备查看资格由页面层按 getProfile 的隐私设置判定。
+// ============================================
+
+export type QuickMatchType = "city" | "province" | "birthday" | "age" | "interests";
+
+export interface QuickMatchUser {
+  id: number;
+  username: string;
+  nickname: string | null;
+  avatar_url: string | null;
+  /** 仅当对方所在地公开时有值 */
+  location: string | null;
+  /** 仅当对方生日公开时有值 */
+  birthdate: string | null;
+  /** 仅当对方爱好公开时有值 */
+  interests: string | null;
+  has_weibo: number;
+  has_qq: number;
+}
+
+// 头像取本站头像优先，其次第三方头像；隐私字段按开关脱敏
+const QUICK_MATCH_SELECT = `
+  SELECT
+    u.id, u.username, u.nickname,
+    COALESCE(
+      NULLIF(u.avatar_url, ''),
+      NULLIF(CASE WHEN json_valid(u.oauth_profile) THEN json_extract(u.oauth_profile, '$.weibo.avatar') END, ''),
+      NULLIF(CASE WHEN json_valid(u.oauth_profile) THEN json_extract(u.oauth_profile, '$.qq.avatar') END, '')
+    ) AS avatar_url,
+    CASE WHEN u.privacy_location = 0 THEN u.location END AS location,
+    CASE WHEN u.privacy_birthdate = 0 THEN u.birthdate END AS birthdate,
+    CASE WHEN u.privacy_interests = 0 THEN u.interests END AS interests,
+    EXISTS (SELECT 1 FROM oauth_accounts oa WHERE oa.user_id = u.id AND oa.provider = 'weibo') AS has_weibo,
+    EXISTS (SELECT 1 FROM oauth_accounts oa WHERE oa.user_id = u.id AND oa.provider = 'qq') AS has_qq
+  FROM users u
+`;
+
+// LIKE 包含匹配，先转义 % _ \ 三个通配符（用户自填的爱好里可能出现）
+function likeContains(value: string): string {
+  return `%${value.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+}
+
+// 统一的候选查询：基础条件 + 各类型专属条件，排除自己与非活跃/未验证账号
+async function runQuickMatch(
+  request: Request,
+  viewerUsername: string,
+  extraWhere: string[],
+  binds: string[],
+  limit: number
+): Promise<QuickMatchUser[]> {
+  const runtime = getRuntime(request);
+  const { SITE_DB } = runtime.env as { SITE_DB: D1Database };
+  const where = [
+    "u.is_active = 1",
+    "u.email_verified = 1",
+    "u.username != ?",
+    ...extraWhere,
+  ];
+  const sql = `${QUICK_MATCH_SELECT} WHERE ${where.join(" AND ")} ORDER BY u.created_at DESC LIMIT ?`;
+  const rows = await SITE_DB.prepare(sql)
+    .bind(viewerUsername, ...binds, limit)
+    .all<QuickMatchUser>();
+  return rows.results || [];
+}
+
+// 同城：按「市」一级匹配（地点存成「中国 江苏省 苏州市 姑苏区」空格串）
+export async function matchUsersSameCity(
+  request: Request,
+  viewerUsername: string,
+  city: string,
+  limit = 24
+): Promise<QuickMatchUser[]> {
+  return runQuickMatch(
+    request,
+    viewerUsername,
+    [
+      "u.privacy_location = 0",
+      "u.location IS NOT NULL",
+      "u.location <> ''",
+      "u.location LIKE ? ESCAPE '\\'",
+    ],
+    [likeContains(city)],
+    limit
+  );
+}
+
+// 同省：按「省 / 直辖市」一级匹配，适合只填到省份的会员
+export async function matchUsersSameProvince(
+  request: Request,
+  viewerUsername: string,
+  province: string,
+  limit = 24
+): Promise<QuickMatchUser[]> {
+  return runQuickMatch(
+    request,
+    viewerUsername,
+    [
+      "u.privacy_location = 0",
+      "u.location IS NOT NULL",
+      "u.location <> ''",
+      "u.location LIKE ? ESCAPE '\\'",
+    ],
+    [likeContains(province)],
+    limit
+  );
+}
+
+// 同一天生日：只比对月日，不比对年份
+export async function matchUsersSameBirthday(
+  request: Request,
+  viewerUsername: string,
+  monthDay: string,
+  limit = 24
+): Promise<QuickMatchUser[]> {
+  return runQuickMatch(
+    request,
+    viewerUsername,
+    [
+      "u.privacy_birthdate = 0",
+      "u.birthdate IS NOT NULL",
+      "u.birthdate <> ''",
+      "substr(u.birthdate, 6, 5) = ?",
+    ],
+    [monthDay],
+    limit
+  );
+}
+
+// 同龄：出生年份相差不超过 span 年
+export async function matchUsersSameAge(
+  request: Request,
+  viewerUsername: string,
+  birthYear: number,
+  span = 3,
+  limit = 24
+): Promise<QuickMatchUser[]> {
+  return runQuickMatch(
+    request,
+    viewerUsername,
+    [
+      "u.privacy_birthdate = 0",
+      "u.birthdate IS NOT NULL",
+      "u.birthdate <> ''",
+      "CAST(substr(u.birthdate, 1, 4) AS INTEGER) BETWEEN ? AND ?",
+    ],
+    [String(birthYear - span), String(birthYear + span)],
+    limit
+  );
+}
+
+// 有共同爱好：任一爱好命中即可（interests 存成「电影, 徒步」逗号串）
+export async function matchUsersWithInterests(
+  request: Request,
+  viewerUsername: string,
+  interests: string[],
+  limit = 24
+): Promise<QuickMatchUser[]> {
+  if (interests.length === 0) return [];
+  const ors = interests.map(() => "u.interests LIKE ? ESCAPE '\\'").join(" OR ");
+  return runQuickMatch(
+    request,
+    viewerUsername,
+    [
+      "u.privacy_interests = 0",
+      "u.interests IS NOT NULL",
+      "u.interests <> ''",
+      `(${ors})`,
+    ],
+    interests.map((i) => likeContains(i)),
+    limit
+  );
+}
