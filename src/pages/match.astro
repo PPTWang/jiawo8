@@ -19,8 +19,8 @@ const words = await getSensitiveWords(Astro.request);
 const username = Astro.locals.username;
 const profile = username ? await getProfile(Astro.request, username) : null;
 
-// ok 可看；none 自己没填；incomplete 填了但粒度不够；private 填了但没公开
-type State = "ok" | "none" | "incomplete" | "private";
+// ok 可看；none 自己没填；incomplete 填了但粒度不够；private 填了但没公开；guest 未登录
+type State = "ok" | "none" | "incomplete" | "private" | "guest";
 
 // location 存成「中国 江苏省 苏州市 姑苏区」这种空格拼接串；海外只到国家一级
 function parseRegion(loc: string | null) {
@@ -190,8 +190,15 @@ const buckets: Bucket[] = [
   },
 ];
 
+// 未登录（或读不到资料）时，页面仍完整展示，只是每组改为登录引导
+const isGuest = !username || !profile;
+const bucketsView: Bucket[] = isGuest
+  ? buckets.map((b) => ({ ...b, state: "guest" as State, users: [] as QuickMatchUser[], own: null }))
+  : buckets;
+
 // 各门槛未达时的引导文案
 function lockedText(b: Bucket): string {
+  if (b.state === "guest") return "登录后即可查看这一组匹配结果。";
   if (b.state === "none") {
     if (b.key === "city" || b.key === "province") return "你还没有填写所在地。";
     if (b.key === "birthday" || b.key === "age") return "你还没有填写出生日期。";
@@ -207,22 +214,26 @@ function lockedText(b: Bucket): string {
 <Layout title="快速匹配">
   <Header />
   <main>
-    {
-      !username || !profile ? (
-        <div class="text-center mt-10">
-          <p>
-            请 <a href="/login" class="link">登录</a> 后使用快速匹配。
-          </p>
-        </div>
-      ) : (
-        <div>
-          <h1 class="page-title">快速匹配</h1>
-          <p class="tip">
-            按预设条件一键找人。结果只显示<strong>愿意公开对应资料</strong>的会员；
-            你自己也要填好该项并设为「所有人可见」才能查看，否则会提示你先去补充。
-          </p>
+    <div>
+      <h1 class="page-title">快速匹配</h1>
+      <p class="tip">
+        按预设条件一键找人。结果只显示<strong>愿意公开对应资料</strong>的会员；
+        你自己也要填好该项并设为「所有人可见」才能查看，否则会提示你先去补充。
+      </p>
 
-          {buckets.map((b) => (
+      {
+        isGuest && (
+          <div class="guest-banner">
+            <p>下面五组匹配登录后即可查看。还没有账号？注册并填好自己的资料就能开始匹配。</p>
+            <div class="guest-actions">
+              <a href="/login" class="btn-primary">登录</a>
+              <a href="/register" class="btn-ghost">免费注册</a>
+            </div>
+          </div>
+        )
+      }
+
+      {bucketsView.map((b) => (
             <section class="bucket">
               <div class="bucket-head">
                 <div>
@@ -237,7 +248,14 @@ function lockedText(b: Bucket): string {
               {b.state !== "ok" ? (
                 <div class="locked">
                   <p>{lockedText(b)}</p>
-                  <a href="/profile" class="btn-go">去完善资料 →</a>
+                  {b.state === "guest" ? (
+                    <span class="locked-actions">
+                      <a href="/login" class="btn-go">登录查看</a>
+                      <a href="/register" class="btn-go">注册</a>
+                    </span>
+                  ) : (
+                    <a href="/profile" class="btn-go">去完善资料 →</a>
+                  )}
                 </div>
               ) : b.users.length === 0 ? (
                 <p class="empty">暂时没有符合这一条的会员，过段时间再来看看。</p>
@@ -311,10 +329,8 @@ function lockedText(b: Bucket): string {
                 </>
               )}
             </section>
-          ))}
-        </div>
-      )
-    }
+      ))}
+    </div>
   </main>
 </Layout>
 
@@ -333,6 +349,46 @@ function lockedText(b: Bucket): string {
     line-height: 1.6;
   }
   .link { color: #4f46e5; text-decoration: underline; }
+
+  /* 未登录引导 */
+  .guest-banner {
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+    border-radius: 10px;
+    padding: 1rem 1.1rem;
+    margin-bottom: 1.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .guest-banner p { font-size: 0.85rem; color: #3730a3; line-height: 1.6; }
+  .guest-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
+  .btn-primary {
+    background: #4f46e5;
+    color: #fff;
+    text-decoration: none;
+    padding: 0.45rem 1.3rem;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .btn-primary:hover { background: #4338ca; }
+  .btn-ghost {
+    background: #fff;
+    color: #4338ca;
+    border: 1px solid #c7d2fe;
+    text-decoration: none;
+    padding: 0.45rem 1.3rem;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .btn-ghost:hover { background: #eef2ff; }
+  .locked-actions { display: flex; gap: 0.9rem; flex-shrink: 0; }
 
   .bucket { border-top: 1px solid #eee; padding-top: 1.5rem; margin-top: 1.5rem; }
   .bucket:first-of-type { border-top: none; margin-top: 0; }

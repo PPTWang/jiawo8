@@ -31,15 +31,16 @@ const bound = data.username ? await getUserOAuths(Astro.request, data.username) 
             <li>
                 <a href="/search" class="text-gray-300 hover:text-white">搜索</a>
             </li>
+            <!-- 快速匹配同样对所有人开放，未登录进入后引导登录/注册 -->
+            <li>
+                <a href="/match" class="text-gray-300 hover:text-white">快速匹配</a>
+            </li>
 
             {
                 data.username ? (
                     <>
                         <li>
                             <a href="/discover" class="text-gray-300 hover:text-white">发现</a>
-                        </li>
-                        <li>
-                            <a href="/match" class="text-gray-300 hover:text-white">快速匹配</a>
                         </li>
                         <li>
                             <a href="/matches" class="text-gray-300 hover:text-white">配对</a>
